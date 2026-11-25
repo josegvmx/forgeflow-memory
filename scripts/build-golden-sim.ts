@@ -14,8 +14,9 @@ const out = resolve(process.cwd(), oi >= 0 ? argv[oi + 1] : 'tests/evals/fixture
 const dir = resolve(process.cwd(), argv.find((a, i) => !a.startsWith('--') && argv[i - 1] !== '--out') ?? '../forgeflow-sim/eval/export');
 
 const set = buildGoldenSimSet(readSimExport(dir), {
-  // The simple scenario file has no name; its runs carry job names (fixed in forgeflow-sim later).
-  scenarioNames: { d8a5e11c5a8e2949: 'Simple Bike Line' },
+  // The simple scenario was unnamed in exports made before forgeflow-sim ad0aa31 (its runs carried job
+  // names); it is now "Simple Line: 8-Station Fitness Equipment Factory". Same short name either way.
+  scenarioNames: { d8a5e11c5a8e2949: 'Simple Line' },
 });
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify(set, null, 2) + '\n');

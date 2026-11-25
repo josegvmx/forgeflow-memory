@@ -57,7 +57,7 @@ describe('committed golden set (tests/evals/fixtures/golden-sim.json)', () => {
 
   it('every question names its scenario and every predicate is flat with at least one relevant event', () => {
     const names = new Set(full.queries.map(q => q.question.match(/^(?:In )?([^:,]+)[:,]/)?.[1]));
-    expect(names).toEqual(new Set(['Apex Cycle Works', 'Lean Line', 'Simple Bike Line']));
+    expect(names).toEqual(new Set(['Apex Cycle Works', 'Lean Line', 'Simple Line']));
     for (const q of full.queries) {
       expect(q.relevantInExport, q.id).toBeGreaterThan(0);
       for (const v of Object.values(q.relevant.metadata)) expect(typeof v === 'object' ? Array.isArray(v) : true).toBe(true);
