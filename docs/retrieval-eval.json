@@ -1,35 +1,35 @@
 {
-  "model": "voyage-code-2",
+  "spaces": "voyage-code-2",
   "simCommit": "6b0017c",
   "summary": {
     "vector": {
       "all": {
         "n": 100,
         "recall": {
-          "1": 0.25,
-          "5": 0.26,
-          "10": 0.254
+          "1": 0.32,
+          "5": 0.326,
+          "10": 0.318
         },
-        "mrr": 0.276
+        "mrr": 0.35
       },
       "style": {
         "operator": {
           "n": 30,
           "recall": {
-            "1": 0.033,
-            "5": 0.047,
-            "10": 0.053
+            "1": 0.067,
+            "5": 0.087,
+            "10": 0.08
           },
-          "mrr": 0.061
+          "mrr": 0.103
         },
         "specific": {
           "n": 54,
           "recall": {
-            "1": 0.426,
-            "5": 0.437,
-            "10": 0.422
+            "1": 0.537,
+            "5": 0.537,
+            "10": 0.526
           },
-          "mrr": 0.459
+          "mrr": 0.572
         },
         "vague": {
           "n": 16,
@@ -45,29 +45,29 @@
         "disruption": {
           "n": 15,
           "recall": {
-            "1": 0.2,
-            "5": 0.2,
-            "10": 0.2
+            "1": 0.267,
+            "5": 0.267,
+            "10": 0.267
           },
-          "mrr": 0.2
+          "mrr": 0.267
         },
         "failure": {
           "n": 15,
           "recall": {
             "1": 0,
-            "5": 0,
-            "10": 0
+            "5": 0.04,
+            "10": 0.053
           },
-          "mrr": 0
+          "mrr": 0.022
         },
         "machine-history": {
           "n": 52,
           "recall": {
-            "1": 0.423,
-            "5": 0.442,
-            "10": 0.431
+            "1": 0.538,
+            "5": 0.538,
+            "10": 0.519
           },
-          "mrr": 0.474
+          "mrr": 0.589
         },
         "recovery": {
           "n": 12,
@@ -93,30 +93,30 @@
       "all": {
         "n": 100,
         "recall": {
-          "1": 0.52,
-          "5": 0.508,
-          "10": 0.504
+          "1": 0.56,
+          "5": 0.568,
+          "10": 0.568
         },
-        "mrr": 0.534
+        "mrr": 0.577
       },
       "style": {
         "operator": {
           "n": 30,
           "recall": {
             "1": 0.3,
-            "5": 0.26,
-            "10": 0.257
+            "5": 0.307,
+            "10": 0.317
           },
-          "mrr": 0.311
+          "mrr": 0.331
         },
         "specific": {
           "n": 54,
           "recall": {
-            "1": 0.704,
-            "5": 0.704,
-            "10": 0.698
+            "1": 0.778,
+            "5": 0.789,
+            "10": 0.783
           },
-          "mrr": 0.723
+          "mrr": 0.792
         },
         "vague": {
           "n": 16,
@@ -142,19 +142,19 @@
           "n": 15,
           "recall": {
             "1": 0,
-            "5": 0.027,
-            "10": 0.047
+            "5": 0.08,
+            "10": 0.107
           },
-          "mrr": 0.017
+          "mrr": 0.05
         },
         "machine-history": {
           "n": 52,
           "recall": {
-            "1": 0.731,
-            "5": 0.7,
-            "10": 0.687
+            "1": 0.808,
+            "5": 0.8,
+            "10": 0.792
           },
-          "mrr": 0.753
+          "mrr": 0.825
         },
         "recovery": {
           "n": 12,
@@ -181,29 +181,29 @@
         "n": 100,
         "recall": {
           "1": 0.1,
-          "5": 0.168,
-          "10": 0.188
+          "5": 0.144,
+          "10": 0.161
         },
-        "mrr": 0.204
+        "mrr": 0.188
       },
       "style": {
         "operator": {
           "n": 30,
           "recall": {
             "1": 0.067,
-            "5": 0.173,
-            "10": 0.183
+            "5": 0.14,
+            "10": 0.167
           },
-          "mrr": 0.226
+          "mrr": 0.222
         },
         "specific": {
           "n": 54,
           "recall": {
             "1": 0.13,
-            "5": 0.196,
-            "10": 0.228
+            "5": 0.17,
+            "10": 0.187
           },
-          "mrr": 0.225
+          "mrr": 0.197
         },
         "vague": {
           "n": 16,
@@ -229,8 +229,8 @@
           "n": 15,
           "recall": {
             "1": 0,
-            "5": 0.107,
-            "10": 0.12
+            "5": 0.093,
+            "10": 0.14
           },
           "mrr": 0.114
         },
@@ -238,10 +238,10 @@
           "n": 52,
           "recall": {
             "1": 0.096,
-            "5": 0.177,
-            "10": 0.21
+            "5": 0.146,
+            "10": 0.162
           },
-          "mrr": 0.19
+          "mrr": 0.166
         },
         "recovery": {
           "n": 12,
@@ -256,10 +256,10 @@
           "n": 6,
           "recall": {
             "1": 0,
-            "5": 0.167,
-            "10": 0.183
+            "5": 0.067,
+            "10": 0.1
           },
-          "mrr": 0.139
+          "mrr": 0.075
         }
       }
     },
@@ -267,11 +267,11 @@
       "all": {
         "n": 100,
         "recall": {
-          "1": 0.26,
-          "5": 0.232,
-          "10": 0.249
+          "1": 0.33,
+          "5": 0.276,
+          "10": 0.283
         },
-        "mrr": 0.314
+        "mrr": 0.377
       },
       "style": {
         "operator": {
@@ -279,56 +279,56 @@
           "recall": {
             "1": 0.1,
             "5": 0.073,
-            "10": 0.117
+            "10": 0.11
           },
-          "mrr": 0.162
+          "mrr": 0.168
         },
         "specific": {
           "n": 54,
           "recall": {
-            "1": 0.407,
-            "5": 0.37,
-            "10": 0.378
+            "1": 0.519,
+            "5": 0.444,
+            "10": 0.437
           },
-          "mrr": 0.467
+          "mrr": 0.566
         },
         "vague": {
           "n": 16,
           "recall": {
-            "1": 0.063,
-            "5": 0.063,
-            "10": 0.063
+            "1": 0.125,
+            "5": 0.088,
+            "10": 0.088
           },
-          "mrr": 0.083
+          "mrr": 0.135
         }
       },
       "aspect": {
         "disruption": {
           "n": 15,
           "recall": {
-            "1": 0.2,
-            "5": 0.227,
-            "10": 0.273
+            "1": 0.333,
+            "5": 0.293,
+            "10": 0.32
           },
-          "mrr": 0.294
+          "mrr": 0.405
         },
         "failure": {
           "n": 15,
           "recall": {
-            "1": 0,
-            "5": 0.013,
-            "10": 0.073
+            "1": 0.067,
+            "5": 0.08,
+            "10": 0.12
           },
-          "mrr": 0.043
+          "mrr": 0.091
         },
         "machine-history": {
           "n": 52,
           "recall": {
-            "1": 0.442,
-            "5": 0.377,
-            "10": 0.371
+            "1": 0.519,
+            "5": 0.423,
+            "10": 0.415
           },
-          "mrr": 0.5
+          "mrr": 0.58
         },
         "recovery": {
           "n": 12,
@@ -344,9 +344,9 @@
           "recall": {
             "1": 0,
             "5": 0,
-            "10": 0.067
+            "10": 0.017
           },
-          "mrr": 0.06
+          "mrr": 0.021
         }
       }
     },
@@ -354,68 +354,68 @@
       "all": {
         "n": 100,
         "recall": {
-          "1": 0.47,
-          "5": 0.482,
-          "10": 0.492
+          "1": 0.52,
+          "5": 0.516,
+          "10": 0.525
         },
-        "mrr": 0.537
+        "mrr": 0.575
       },
       "style": {
         "operator": {
           "n": 30,
           "recall": {
             "1": 0.3,
-            "5": 0.4,
-            "10": 0.43
+            "5": 0.407,
+            "10": 0.44
           },
-          "mrr": 0.443
+          "mrr": 0.437
         },
         "specific": {
           "n": 54,
           "recall": {
-            "1": 0.667,
-            "5": 0.63,
-            "10": 0.626
+            "1": 0.741,
+            "5": 0.678,
+            "10": 0.672
           },
-          "mrr": 0.707
+          "mrr": 0.763
         },
         "vague": {
           "n": 16,
           "recall": {
-            "1": 0.125,
-            "5": 0.138,
-            "10": 0.156
+            "1": 0.188,
+            "5": 0.175,
+            "10": 0.188
           },
-          "mrr": 0.138
+          "mrr": 0.2
         }
       },
       "aspect": {
         "disruption": {
           "n": 15,
           "recall": {
-            "1": 0.733,
-            "5": 0.787,
-            "10": 0.82
+            "1": 0.8,
+            "5": 0.827,
+            "10": 0.853
           },
-          "mrr": 0.769
+          "mrr": 0.836
         },
         "failure": {
           "n": 15,
           "recall": {
-            "1": 0.067,
-            "5": 0.107,
-            "10": 0.12
+            "1": 0.133,
+            "5": 0.16,
+            "10": 0.167
           },
-          "mrr": 0.144
+          "mrr": 0.194
         },
         "machine-history": {
           "n": 52,
           "recall": {
-            "1": 0.673,
-            "5": 0.662,
-            "10": 0.662
+            "1": 0.731,
+            "5": 0.7,
+            "10": 0.704
           },
-          "mrr": 0.757
+          "mrr": 0.801
         },
         "recovery": {
           "n": 12,
@@ -431,9 +431,9 @@
           "recall": {
             "1": 0,
             "5": 0.067,
-            "10": 0.083
+            "10": 0.067
           },
-          "mrr": 0.083
+          "mrr": 0.056
         }
       }
     },
@@ -441,21 +441,21 @@
       "all": {
         "n": 100,
         "recall": {
-          "1": 0.82,
-          "5": 0.846,
-          "10": 0.865
+          "1": 0.83,
+          "5": 0.856,
+          "10": 0.874
         },
-        "mrr": 0.84
+        "mrr": 0.85
       },
       "style": {
         "operator": {
           "n": 30,
           "recall": {
-            "1": 0.833,
-            "5": 0.893,
-            "10": 0.927
+            "1": 0.867,
+            "5": 0.927,
+            "10": 0.96
           },
-          "mrr": 0.878
+          "mrr": 0.911
         },
         "specific": {
           "n": 54,
@@ -471,9 +471,9 @@
           "recall": {
             "1": 0.313,
             "5": 0.325,
-            "10": 0.369
+            "10": 0.363
           },
-          "mrr": 0.333
+          "mrr": 0.332
         }
       },
       "aspect": {
@@ -489,11 +489,11 @@
         "failure": {
           "n": 15,
           "recall": {
-            "1": 0.6,
-            "5": 0.6,
-            "10": 0.6
+            "1": 0.667,
+            "5": 0.667,
+            "10": 0.667
           },
-          "mrr": 0.6
+          "mrr": 0.667
         },
         "machine-history": {
           "n": 52,
@@ -518,9 +518,9 @@
           "recall": {
             "1": 0.5,
             "5": 0.667,
-            "10": 0.8
+            "10": 0.783
           },
-          "mrr": 0.638
+          "mrr": 0.635
         }
       }
     }
@@ -852,7 +852,7 @@
         "recall5": 0.2
       },
       "hybrid": {
-        "firstHit": 4,
+        "firstHit": 5,
         "recall5": 0.2
       },
       "hybrid+scenario": {
@@ -1008,8 +1008,8 @@
         "recall5": 0.4
       },
       "hybrid": {
-        "firstHit": 5,
-        "recall5": 0.2
+        "firstHit": 7,
+        "recall5": 0
       },
       "hybrid+scenario": {
         "firstHit": 1,
@@ -1268,8 +1268,8 @@
         "recall5": 0.4
       },
       "hybrid": {
-        "firstHit": 5,
-        "recall5": 0.2
+        "firstHit": 7,
+        "recall5": 0
       },
       "hybrid+scenario": {
         "firstHit": 1,
@@ -1346,7 +1346,7 @@
         "recall5": 0.4
       },
       "hybrid": {
-        "firstHit": 4,
+        "firstHit": 3,
         "recall5": 0.4
       },
       "hybrid+scenario": {
@@ -1372,12 +1372,12 @@
         "recall5": 0
       },
       "hybrid": {
-        "firstHit": null,
-        "recall5": 0
+        "firstHit": 1,
+        "recall5": 0.6
       },
       "hybrid+scenario": {
-        "firstHit": null,
-        "recall5": 0
+        "firstHit": 1,
+        "recall5": 0.6
       },
       "structured": {
         "firstHit": 1,
@@ -1386,24 +1386,24 @@
     },
     "q034": {
       "vector": {
-        "firstHit": null,
-        "recall5": 0
+        "firstHit": 3,
+        "recall5": 0.6
       },
       "vector+scenario": {
-        "firstHit": null,
-        "recall5": 0
+        "firstHit": 2,
+        "recall5": 0.8
       },
       "fulltext": {
-        "firstHit": 4,
-        "recall5": 0.4
+        "firstHit": 2,
+        "recall5": 0.8
       },
       "hybrid": {
-        "firstHit": null,
-        "recall5": 0
+        "firstHit": 1,
+        "recall5": 1
       },
       "hybrid+scenario": {
-        "firstHit": 8,
-        "recall5": 0
+        "firstHit": 1,
+        "recall5": 1
       },
       "structured": {
         "firstHit": 1,
@@ -1420,7 +1420,7 @@
         "recall5": 0
       },
       "fulltext": {
-        "firstHit": null,
+        "firstHit": 6,
         "recall5": 0
       },
       "hybrid": {
@@ -1428,12 +1428,12 @@
         "recall5": 0
       },
       "hybrid+scenario": {
-        "firstHit": null,
+        "firstHit": 6,
         "recall5": 0
       },
       "structured": {
-        "firstHit": null,
-        "recall5": 0
+        "firstHit": 1,
+        "recall5": 1
       }
     },
     "q036": {
@@ -1472,16 +1472,16 @@
         "recall5": 0
       },
       "fulltext": {
-        "firstHit": 3,
-        "recall5": 0.4
+        "firstHit": null,
+        "recall5": 0
       },
       "hybrid": {
-        "firstHit": 8,
+        "firstHit": null,
         "recall5": 0
       },
       "hybrid+scenario": {
-        "firstHit": 4,
-        "recall5": 0.2
+        "firstHit": null,
+        "recall5": 0
       },
       "structured": {
         "firstHit": 1,
@@ -1498,15 +1498,15 @@
         "recall5": 0
       },
       "fulltext": {
-        "firstHit": 5,
-        "recall5": 0.2
+        "firstHit": 9,
+        "recall5": 0
       },
       "hybrid": {
-        "firstHit": 10,
+        "firstHit": null,
         "recall5": 0
       },
       "hybrid+scenario": {
-        "firstHit": 6,
+        "firstHit": 8,
         "recall5": 0
       },
       "structured": {
@@ -1628,11 +1628,11 @@
         "recall5": 0
       },
       "fulltext": {
-        "firstHit": 3,
-        "recall5": 0.4
+        "firstHit": null,
+        "recall5": 0
       },
       "hybrid": {
-        "firstHit": 9,
+        "firstHit": null,
         "recall5": 0
       },
       "hybrid+scenario": {
@@ -1654,15 +1654,15 @@
         "recall5": 0
       },
       "fulltext": {
-        "firstHit": 4,
-        "recall5": 0.4
+        "firstHit": 5,
+        "recall5": 0.2
       },
       "hybrid": {
-        "firstHit": 8,
+        "firstHit": null,
         "recall5": 0
       },
       "hybrid+scenario": {
-        "firstHit": 2,
+        "firstHit": 3,
         "recall5": 0.4
       },
       "structured": {
@@ -1692,14 +1692,14 @@
         "recall5": 0
       },
       "structured": {
-        "firstHit": 8,
+        "firstHit": 9,
         "recall5": 0
       }
     },
     "q046": {
       "vector": {
-        "firstHit": null,
-        "recall5": 0
+        "firstHit": 1,
+        "recall5": 1
       },
       "vector+scenario": {
         "firstHit": 1,
@@ -1710,8 +1710,8 @@
         "recall5": 0.6
       },
       "hybrid": {
-        "firstHit": 7,
-        "recall5": 0
+        "firstHit": 1,
+        "recall5": 1
       },
       "hybrid+scenario": {
         "firstHit": 1,
@@ -1762,8 +1762,8 @@
         "recall5": 0.6
       },
       "hybrid": {
-        "firstHit": 3,
-        "recall5": 0.2
+        "firstHit": 6,
+        "recall5": 0
       },
       "hybrid+scenario": {
         "firstHit": 1,
@@ -2022,7 +2022,7 @@
         "recall5": 0
       },
       "hybrid": {
-        "firstHit": 4,
+        "firstHit": 5,
         "recall5": 0.2
       },
       "hybrid+scenario": {
@@ -2348,24 +2348,24 @@
     },
     "q071": {
       "vector": {
-        "firstHit": null,
-        "recall5": 0
+        "firstHit": 1,
+        "recall5": 0.8
       },
       "vector+scenario": {
-        "firstHit": 5,
-        "recall5": 0.2
+        "firstHit": 1,
+        "recall5": 1
       },
       "fulltext": {
         "firstHit": null,
         "recall5": 0
       },
       "hybrid": {
-        "firstHit": null,
-        "recall5": 0
+        "firstHit": 1,
+        "recall5": 0.4
       },
       "hybrid+scenario": {
         "firstHit": 1,
-        "recall5": 0.4
+        "recall5": 0.6
       },
       "structured": {
         "firstHit": 1,
@@ -2374,24 +2374,24 @@
     },
     "q072": {
       "vector": {
-        "firstHit": null,
-        "recall5": 0
+        "firstHit": 1,
+        "recall5": 0.4
       },
       "vector+scenario": {
-        "firstHit": 3,
-        "recall5": 0.2
+        "firstHit": 1,
+        "recall5": 1
       },
       "fulltext": {
         "firstHit": null,
         "recall5": 0
       },
       "hybrid": {
-        "firstHit": null,
-        "recall5": 0
+        "firstHit": 1,
+        "recall5": 0.6
       },
       "hybrid+scenario": {
         "firstHit": 1,
-        "recall5": 0.8
+        "recall5": 1
       },
       "structured": {
         "firstHit": 1,
@@ -2400,24 +2400,24 @@
     },
     "q073": {
       "vector": {
-        "firstHit": null,
-        "recall5": 0
+        "firstHit": 1,
+        "recall5": 1
       },
       "vector+scenario": {
-        "firstHit": 7,
-        "recall5": 0
+        "firstHit": 1,
+        "recall5": 1
       },
       "fulltext": {
-        "firstHit": 7,
+        "firstHit": null,
         "recall5": 0
       },
       "hybrid": {
-        "firstHit": null,
-        "recall5": 0
+        "firstHit": 1,
+        "recall5": 0.6
       },
       "hybrid+scenario": {
-        "firstHit": null,
-        "recall5": 0
+        "firstHit": 1,
+        "recall5": 0.6
       },
       "structured": {
         "firstHit": 1,
@@ -2439,7 +2439,7 @@
       },
       "hybrid": {
         "firstHit": 1,
-        "recall5": 0.8
+        "recall5": 1
       },
       "hybrid+scenario": {
         "firstHit": 1,
@@ -2460,12 +2460,12 @@
         "recall5": 1
       },
       "fulltext": {
-        "firstHit": 5,
-        "recall5": 0.2
+        "firstHit": 8,
+        "recall5": 0
       },
       "hybrid": {
         "firstHit": 1,
-        "recall5": 0.6
+        "recall5": 0.8
       },
       "hybrid+scenario": {
         "firstHit": 1,
@@ -2478,8 +2478,8 @@
     },
     "q076": {
       "vector": {
-        "firstHit": 5,
-        "recall5": 0.2
+        "firstHit": 1,
+        "recall5": 0.4
       },
       "vector+scenario": {
         "firstHit": 1,
@@ -2490,7 +2490,7 @@
         "recall5": 0
       },
       "hybrid": {
-        "firstHit": 1,
+        "firstHit": 2,
         "recall5": 0.2
       },
       "hybrid+scenario": {
@@ -2512,12 +2512,12 @@
         "recall5": 1
       },
       "fulltext": {
-        "firstHit": 4,
-        "recall5": 0.4
+        "firstHit": 7,
+        "recall5": 0
       },
       "hybrid": {
         "firstHit": 1,
-        "recall5": 1
+        "recall5": 0.6
       },
       "hybrid+scenario": {
         "firstHit": 1,
@@ -2556,23 +2556,23 @@
     },
     "q079": {
       "vector": {
+        "firstHit": 3,
+        "recall5": 0.6
+      },
+      "vector+scenario": {
+        "firstHit": 1,
+        "recall5": 1
+      },
+      "fulltext": {
         "firstHit": null,
         "recall5": 0
       },
-      "vector+scenario": {
-        "firstHit": 8,
-        "recall5": 0
-      },
-      "fulltext": {
+      "hybrid": {
         "firstHit": 5,
         "recall5": 0.2
       },
-      "hybrid": {
-        "firstHit": 2,
-        "recall5": 0.6
-      },
       "hybrid+scenario": {
-        "firstHit": 2,
+        "firstHit": 1,
         "recall5": 0.6
       },
       "structured": {
@@ -2582,8 +2582,8 @@
     },
     "q080": {
       "vector": {
-        "firstHit": 5,
-        "recall5": 0.2
+        "firstHit": 1,
+        "recall5": 1
       },
       "vector+scenario": {
         "firstHit": 1,
@@ -2595,7 +2595,7 @@
       },
       "hybrid": {
         "firstHit": 1,
-        "recall5": 0.4
+        "recall5": 0.6
       },
       "hybrid+scenario": {
         "firstHit": 1,
@@ -2608,20 +2608,20 @@
     },
     "q081": {
       "vector": {
-        "firstHit": 2,
-        "recall5": 0.8
+        "firstHit": 1,
+        "recall5": 1
       },
       "vector+scenario": {
         "firstHit": 1,
         "recall5": 1
       },
       "fulltext": {
-        "firstHit": 9,
+        "firstHit": null,
         "recall5": 0
       },
       "hybrid": {
         "firstHit": 1,
-        "recall5": 0.8
+        "recall5": 0.6
       },
       "hybrid+scenario": {
         "firstHit": 1,
@@ -2661,23 +2661,23 @@
     "q083": {
       "vector": {
         "firstHit": 1,
-        "recall5": 0.6
+        "recall5": 1
       },
       "vector+scenario": {
         "firstHit": 1,
-        "recall5": 0.6
+        "recall5": 1
       },
       "fulltext": {
-        "firstHit": 3,
-        "recall5": 0.2
+        "firstHit": null,
+        "recall5": 0
       },
       "hybrid": {
-        "firstHit": 6,
-        "recall5": 0
+        "firstHit": 1,
+        "recall5": 0.6
       },
       "hybrid+scenario": {
-        "firstHit": 6,
-        "recall5": 0
+        "firstHit": 1,
+        "recall5": 0.6
       },
       "structured": {
         "firstHit": 1,
@@ -2686,12 +2686,12 @@
     },
     "q084": {
       "vector": {
-        "firstHit": 1,
-        "recall5": 0.6
+        "firstHit": 3,
+        "recall5": 0.4
       },
       "vector+scenario": {
         "firstHit": 1,
-        "recall5": 1
+        "recall5": 0.8
       },
       "fulltext": {
         "firstHit": null,
@@ -2720,16 +2720,16 @@
         "recall5": 1
       },
       "fulltext": {
-        "firstHit": 6,
+        "firstHit": null,
         "recall5": 0
       },
       "hybrid": {
-        "firstHit": 6,
-        "recall5": 0
+        "firstHit": 1,
+        "recall5": 0.4
       },
       "hybrid+scenario": {
-        "firstHit": 6,
-        "recall5": 0
+        "firstHit": 4,
+        "recall5": 0.2
       },
       "structured": {
         "firstHit": 1,
@@ -2739,7 +2739,7 @@
     "q086": {
       "vector": {
         "firstHit": 1,
-        "recall5": 1
+        "recall5": 0.6
       },
       "vector+scenario": {
         "firstHit": 1,
@@ -3024,20 +3024,20 @@
     },
     "q097": {
       "vector": {
-        "firstHit": null,
-        "recall5": 0
+        "firstHit": 1,
+        "recall5": 0.8
       },
       "vector+scenario": {
         "firstHit": 1,
-        "recall5": 0.6
+        "recall5": 1
       },
       "fulltext": {
-        "firstHit": 8,
+        "firstHit": 9,
         "recall5": 0
       },
       "hybrid": {
-        "firstHit": null,
-        "recall5": 0
+        "firstHit": 2,
+        "recall5": 0.4
       },
       "hybrid+scenario": {
         "firstHit": 1,
@@ -3059,11 +3059,11 @@
       },
       "fulltext": {
         "firstHit": 2,
-        "recall5": 0.6
+        "recall5": 0.2
       },
       "hybrid": {
-        "firstHit": 4,
-        "recall5": 0.2
+        "firstHit": 8,
+        "recall5": 0
       },
       "hybrid+scenario": {
         "firstHit": 2,
@@ -3080,8 +3080,8 @@
         "recall5": 0
       },
       "vector+scenario": {
-        "firstHit": null,
-        "recall5": 0
+        "firstHit": 3,
+        "recall5": 0.6
       },
       "fulltext": {
         "firstHit": null,
@@ -3092,8 +3092,8 @@
         "recall5": 0
       },
       "hybrid+scenario": {
-        "firstHit": 8,
-        "recall5": 0
+        "firstHit": 3,
+        "recall5": 0.6
       },
       "structured": {
         "firstHit": 1,
@@ -3102,24 +3102,24 @@
     },
     "q100": {
       "vector": {
-        "firstHit": null,
-        "recall5": 0
+        "firstHit": 4,
+        "recall5": 0.4
       },
       "vector+scenario": {
-        "firstHit": null,
-        "recall5": 0
+        "firstHit": 4,
+        "recall5": 0.4
       },
       "fulltext": {
-        "firstHit": 4,
-        "recall5": 0.2
+        "firstHit": 9,
+        "recall5": 0
       },
       "hybrid": {
         "firstHit": 8,
         "recall5": 0
       },
       "hybrid+scenario": {
-        "firstHit": 2,
-        "recall5": 0.4
+        "firstHit": 6,
+        "recall5": 0
       },
       "structured": {
         "firstHit": 1,
@@ -3228,5 +3228,6 @@
     "q098": 1261,
     "q099": 1318,
     "q100": 1367
-  }
+  },
+  "skipped": []
 }
