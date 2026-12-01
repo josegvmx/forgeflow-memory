@@ -6,7 +6,7 @@ import { SimEpisodeSchema, simEpisodeToReasoningEvent, looksLikeSimEpisode } fro
 import { ingestEvent } from '../../ingest/pipeline.js';
 import { auditFailureResponse } from '../../audit/audit.js';
 import { getFailureRecommendation, compareModesForScenario } from '../../audit/recommend.js';
-import { queryMemory } from '../../retrieval/query.js';
+import { queryMemory, QUERY_STRATEGIES, type QueryStrategy } from '../../retrieval/query.js';
 
 const auditRoute = new Hono();
 
@@ -164,21 +164,27 @@ auditRoute.post('/recommend', async (c) => {
 // ──────────────────────────────────────────────
 // GET /scenarios/:scenarioId/summary
 // Returns all events for the scenario + mode comparison
+// ?strategy=structured (default) | vector
 // ──────────────────────────────────────────────
 auditRoute.get('/scenarios/:scenarioId/summary', async (c) => {
   const scenarioId = c.req.param('scenarioId');
   if (!ScenarioIdSchema.safeParse(scenarioId).success) {
     return c.json({ error: 'Invalid scenarioId' }, 400);
   }
+  const strategyParam = c.req.query('strategy');
+  if (strategyParam !== undefined && !(QUERY_STRATEGIES as readonly string[]).includes(strategyParam)) {
+    return c.json({ error: `strategy must be one of: ${QUERY_STRATEGIES.join(', ')}` }, 400);
+  }
+  const strategy = strategyParam as QueryStrategy | undefined;
 
   try {
     const [failures, adjustments, recoveries] = await Promise.all([
-      queryMemory({ context: 'machine failures', scenarioId, topK: 50, eventTypeFilter: ['machine_failure'] }),
-      queryMemory({ context: 'routing adjustments', scenarioId, topK: 50, eventTypeFilter: ['routing_adjustment'] }),
-      queryMemory({ context: 'recovery outcomes', scenarioId, topK: 50, eventTypeFilter: ['recovery'] }),
+      queryMemory({ context: 'machine failures', scenarioId, topK: 50, eventTypeFilter: ['machine_failure'], strategy }),
+      queryMemory({ context: 'routing adjustments', scenarioId, topK: 50, eventTypeFilter: ['routing_adjustment'], strategy }),
+      queryMemory({ context: 'recovery outcomes', scenarioId, topK: 50, eventTypeFilter: ['recovery'], strategy }),
     ]);
 
-    const modeComparison = await compareModesForScenario(scenarioId);
+    const modeComparison = await compareModesForScenario(scenarioId, strategy);
 
     return c.json({
       scenarioId,
@@ -186,6 +192,7 @@ auditRoute.get('/scenarios/:scenarioId/summary', async (c) => {
       adjustments: adjustments.events,
       recoveries: recoveries.events,
       modeComparison,
+      strategy: failures.strategy,
     });
   } catch (err) {
     console.error('[summary] failed:', err);

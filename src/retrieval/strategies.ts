@@ -14,7 +14,7 @@ import { questionHints } from './questionHints.js';
 //                     machines / parts / transporters (or the machines of a named operation), the kind
 //                     of event asked about, then ordered by distance to the asked cycle and duration,
 //                     then by vector distance. Topped up from vector+scenario when the filters leave
-//                     fewer rows than asked.
+//                     fewer rows than asked (the top-up keeps the caller's own filters).
 //
 // HNSW returns its ef_search best candidates and filters afterwards, so a WHERE clause can leave
 // fewer rows than asked; every query raises hnsw.ef_search (SET LOCAL, inside its own transaction).
@@ -30,7 +30,20 @@ export type Strategy = (typeof STRATEGIES)[number];
  */
 export interface EmbeddingSpace { model: string; variant: string }
 
-export interface StrategyQuery { text: string; embedding: number[]; scenarioId: string; space?: EmbeddingSpace }
+export interface StrategyQuery {
+  text: string;
+  embedding: number[];
+  scenarioId: string;
+  space?: EmbeddingSpace;
+  /**
+   * Filters set by the caller (/query's nodeId and eventTypeFilter). They win over the hints read
+   * from the question: given nodeIds, the question's ids / operations are not used; given eventTypes,
+   * neither is the question's kind of event. The cycle and duration hints still order the rows.
+   * The eval never sets them.
+   */
+  nodeIds?: string[];
+  eventTypes?: string[];
+}
 
 type Tx = typeof db;
 const fromEvents = (tx: Tx, space?: EmbeddingSpace) => space
@@ -46,6 +59,11 @@ const EF_SEARCH = 400;
 export const CANDIDATES = 100;
 
 /** Any word of the question may match: plainto_tsquery's ANDs turned into ORs. */
+/** The caller's filters (StrategyQuery.nodeIds / eventTypes) as SQL; empty when absent. */
+const callerFilters = (tx: Tx, q: StrategyQuery) => tx`
+  ${q.nodeIds?.length ? tx`AND e.node_id = ANY(${q.nodeIds})` : tx``}
+  ${q.eventTypes?.length ? tx`AND e.event_type = ANY(${q.eventTypes})` : tx``}`;
+
 const orQuery = (text: string) => db`replace(plainto_tsquery('english', ${text})::text, '&', '|')::tsquery`;
 
 async function vectorSearch(q: StrategyQuery, scenario: boolean, limit: number): Promise<RetrievedRow[]> {
@@ -56,6 +74,7 @@ async function vectorSearch(q: StrategyQuery, scenario: boolean, limit: number):
       SELECT ${COLUMNS(t)}
       FROM ${fromEvents(t, q.space)}
       WHERE e.embedding IS NOT NULL ${scenario ? tx`AND e.scenario_id = ${q.scenarioId}` : tx``}
+        ${callerFilters(t, q)}
       ORDER BY ${vectorOf(t, q.space)} <=> ${JSON.stringify(q.embedding)}::vector
       LIMIT ${limit}
     `;
@@ -87,8 +106,9 @@ const byDuration = (tx: typeof db, d: number) =>
 
 async function structuredSearch(q: StrategyQuery, limit: number): Promise<RetrievedRow[]> {
   const h = questionHints(q.text);
-  let nodes = h.ids;
-  if (!nodes.length && h.ops.length) {
+  const eventTypes = q.eventTypes?.length ? q.eventTypes : h.eventType ? [h.eventType] : [];
+  let nodes = q.nodeIds?.length ? q.nodeIds : h.ids;
+  if (!q.nodeIds?.length && !nodes.length && h.ops.length) {
     // Machines that perform the named operation(s), from their failure events in this scenario.
     nodes = (await db<{ node_id: string }[]>`
       SELECT DISTINCT node_id FROM reasoning_events
@@ -100,7 +120,7 @@ async function structuredSearch(q: StrategyQuery, limit: number): Promise<Retrie
     SELECT ${COLUMNS(t)}
     FROM ${fromEvents(t, q.space)}
     WHERE e.embedding IS NOT NULL AND e.scenario_id = ${q.scenarioId}
-      ${h.eventType ? db`AND e.event_type = ${h.eventType}` : db``}
+      ${eventTypes.length ? db`AND e.event_type = ANY(${eventTypes})` : db``}
       ${nodes.length ? db`AND e.node_id = ANY(${nodes})` : db``}
     ORDER BY
       ${h.cycle !== null ? byCycle(t, h.cycle) : db``}

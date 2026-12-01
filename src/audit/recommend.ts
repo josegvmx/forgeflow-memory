@@ -1,4 +1,4 @@
-import { queryMemory } from '../retrieval/query.js';
+import { queryMemory, type QueryStrategy } from '../retrieval/query.js';
 import {
   getCachedRecommendation,
   setCachedRecommendation,
@@ -68,12 +68,13 @@ export async function getFailureRecommendation(
  * Compare heuristic vs AI mode recovery performance for a given scenario.
  * Useful for post-run analysis: "did AI outperform heuristic on this config?"
  */
-export async function compareModesForScenario(scenarioId: string): Promise<string> {
+export async function compareModesForScenario(scenarioId: string, strategy?: QueryStrategy): Promise<string> {
   const result = await queryMemory({
     context: `Compare heuristic vs AI mode routing and recovery performance for scenario ${scenarioId}. Which mode had lower downtime, better throughput, and faster decision latency?`,
     topK: 20,
     scenarioId,
     eventTypeFilter: ['recovery', 'routing_adjustment'],
+    ...(strategy ? { strategy } : {}),
   });
 
   return result.summary;
