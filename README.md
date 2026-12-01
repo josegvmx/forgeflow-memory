@@ -186,6 +186,7 @@ All request bodies are validated by Zod at the route boundary. Validation failur
 | `POST` | `/ingest` | Ingest an array of `ReasoningEvent[]` — clears recommendation cache |
 | `POST` | `/query` | Retrieval (structured or vector) + synthesis |
 | `POST` | `/runs` | Benchmark rows, one per run (admin) |
+| `GET` | `/runs` | Benchmark aggregates + runs, fixed filters (public, read-only) |
 | `GET` | `/health` | Health check |
 
 **POST /ingest**
@@ -226,6 +227,25 @@ Honesty columns are required: `llm_decision_share`, `llm_priced_bid_share`, `fal
 { "runs": [RunRow, ...] }          // 1–1000 rows
 → { "inserted": 539, "updated": 1 }
 ```
+
+**GET /runs** (public, read-only) — what the benchmark page and the MCP tool `query_runs` read. Fixed
+filters, fixed aggregates, no free SQL (`src/audit/runsQuery.ts`); an unknown parameter is a 400.
+```
+GET /runs?scenario=<id>&provider=claude&model=claude-haiku-5-5&source=eval&seedMin=0&seedMax=4
+         &breakdownRate=0.03&faults=none|only|any&limit=0..200
+→ { "filters": {...}, "total": 24,
+    "groups": [ { "scenario_id", "scenario_name", "provider", "model", "n", "seeds", "units_mean",
+                  "plan_done_cycle_mean", "plan_done_share", "cost_usd", "cost_per_unit", "llm_calls",
+                  "llm_decision_share_mean", "llm_priced_bid_share_mean", "fallback_rate",
+                  "truncated_rate", "truncated_recorded" }, ... ],
+    "runs": [ { "run_id", "provider", "model", "seed", "units", "plan_done_cycle", "cost_usd",
+                "replay_url", ... }, ... ] }
+```
+One group per (scenario, provider, model), heuristic first. `faults` defaults to `none`: fault-injected
+runs answer a different question than benchmark runs. `model=none` selects rows without a model.
+`plan_done_cycle_mean` covers runs that finished the plan (`plan_done_share` of them); `cost_per_unit`
+is total cost ÷ total units; `fallback_rate` and `truncated_rate` are per LLM call (null without calls;
+truncation only over rows that recorded it). `runs` lists the newest `limit` rows (default 50, 0 = none).
 
 `debug: true` includes `_debugContext` — the raw formatted string passed to the LLM. Used by the eval pipeline for faithfulness checks.
 
@@ -409,7 +429,7 @@ Live demo: [forgeflow-memory-production.up.railway.app](https://forgeflow-memory
 
 The live demo is public, so the API treats every visitor as untrusted.
 
-**Write and pipeline endpoints are admin-only.** `POST /ingest`, `POST /events`, `POST /audit` and `POST /runs` require `Authorization: Bearer $ADMIN_TOKEN` (or `X-Admin-Token`). If `ADMIN_TOKEN` is not set (or is shorter than 16 characters) these endpoints return `403`, which is the default for the demo. The startup seed runs in-process and is unaffected.
+**Write and pipeline endpoints are admin-only.** `POST /ingest`, `POST /events`, `POST /audit` and `POST /runs` (everything under `/runs` except the read-only `GET /runs`) require `Authorization: Bearer $ADMIN_TOKEN` (or `X-Admin-Token`). If `ADMIN_TOKEN` is not set (or is shorter than 16 characters) these endpoints return `403`, which is the default for the demo. The startup seed runs in-process and is unaffected.
 
 **Abuse and cost limits** on the public endpoints:
 
@@ -419,6 +439,7 @@ The live demo is public, so the API treats every visitor as untrusted.
 | Global rate limit | same | 200 requests / day |
 | Concurrent LLM calls | same | 4 in flight (`MAX_CONCURRENT_LLM`), then `503` |
 | Request body size | public endpoints / admin endpoints | 16 KB / 5 MB |
+| Per-IP / global rate limit | `GET /runs` (DB read, no LLM; own budget) | 120 / hour, 20,000 / day |
 | Input validation | `/query`, `/recommend` | question ≤ 500 chars, `topK` ≤ 15, IDs `[A-Za-z0-9_.:-]{1,64}` |
 
 Cached `/recommend` answers don't count against the LLM budget. Requests blocked by the per-IP limit don't consume the global budget, so one client can't lock everyone out. Client IPs come from the proxy-appended (right-most) `X-Forwarded-For` entry, so rotating that header doesn't bypass the limit (`TRUST_PROXY_HOPS` if more proxies sit in front). Limiter memory is bounded. Error responses don't expose internal details.
