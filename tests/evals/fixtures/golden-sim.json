@@ -558,7 +558,7 @@
     },
     {
       "id": "q031",
-      "question": "Simple Bike Line: transporter T3_AGV left the floor at cycle 10. What was the effect on units completed?",
+      "question": "Simple Line: transporter T3_AGV left the floor at cycle 10. What was the effect on units completed?",
       "style": "specific",
       "aspect": "disruption",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -576,7 +576,7 @@
     },
     {
       "id": "q032",
-      "question": "In Simple Bike Line, one of the AGVs was taken off the floor around cycle 10. How much output did we lose?",
+      "question": "In Simple Line, one of the AGVs was taken off the floor around cycle 10. How much output did we lose?",
       "style": "operator",
       "aspect": "disruption",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -594,7 +594,7 @@
     },
     {
       "id": "q033",
-      "question": "In Simple Bike Line, we were a transporter short for most of the run. How did that affect production?",
+      "question": "In Simple Line, we were a transporter short for most of the run. How did that affect production?",
       "style": "vague",
       "aspect": "disruption",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -612,7 +612,7 @@
     },
     {
       "id": "q034",
-      "question": "Simple Bike Line: machine M1_WELD went down at cycle 10 for 30 cycles. How much work was waiting on it?",
+      "question": "Simple Line: machine M1_WELD went down at cycle 10 for 30 cycles. How much work was waiting on it?",
       "style": "specific",
       "aspect": "failure",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -630,7 +630,7 @@
     },
     {
       "id": "q035",
-      "question": "In Simple Bike Line, the welding station broke down around cycle 10. What was stuck there when it failed?",
+      "question": "In Simple Line, the welding station broke down around cycle 10. What was stuck there when it failed?",
       "style": "operator",
       "aspect": "failure",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -648,7 +648,7 @@
     },
     {
       "id": "q036",
-      "question": "In Simple Bike Line, the bottleneck machine stopped early in the run and stayed out for a long stretch. What happened at that machine?",
+      "question": "In Simple Line, the bottleneck machine stopped early in the run and stayed out for a long stretch. What happened at that machine?",
       "style": "vague",
       "aspect": "failure",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -666,7 +666,7 @@
     },
     {
       "id": "q037",
-      "question": "Simple Bike Line: machine M1_WELD went down at cycle 5 for 30 cycles. How much work was waiting on it?",
+      "question": "Simple Line: machine M1_WELD went down at cycle 5 for 30 cycles. How much work was waiting on it?",
       "style": "specific",
       "aspect": "failure",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -684,7 +684,7 @@
     },
     {
       "id": "q038",
-      "question": "In Simple Bike Line, the welding station broke down around cycle 5. What was stuck there when it failed?",
+      "question": "In Simple Line, the welding station broke down around cycle 5. What was stuck there when it failed?",
       "style": "operator",
       "aspect": "failure",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -702,7 +702,7 @@
     },
     {
       "id": "q039",
-      "question": "In Simple Bike Line, a machine that has a backup stopped early in the run and stayed out for a long stretch. What happened at that machine?",
+      "question": "In Simple Line, a machine that has a backup stopped early in the run and stayed out for a long stretch. What happened at that machine?",
       "style": "vague",
       "aspect": "failure",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -720,7 +720,7 @@
     },
     {
       "id": "q040",
-      "question": "Simple Bike Line: after M1_WELD failed at cycle 5, how many cycles until the caught work moved again?",
+      "question": "Simple Line: after M1_WELD failed at cycle 5, how many cycles until the caught work moved again?",
       "style": "specific",
       "aspect": "recovery",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -738,7 +738,7 @@
     },
     {
       "id": "q041",
-      "question": "In Simple Bike Line, how long did parts wait after the welding station failed around cycle 5, and how much did the floor finish meanwhile?",
+      "question": "In Simple Line, how long did parts wait after the welding station failed around cycle 5, and how much did the floor finish meanwhile?",
       "style": "operator",
       "aspect": "recovery",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -756,7 +756,7 @@
     },
     {
       "id": "q042",
-      "question": "In Simple Bike Line, when a machine that has a backup went down early, how did the work caught there recover?",
+      "question": "In Simple Line, when a machine that has a backup went down early, how did the work caught there recover?",
       "style": "vague",
       "aspect": "recovery",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -774,7 +774,7 @@
     },
     {
       "id": "q043",
-      "question": "Simple Bike Line: after M1_WELD broke down at cycle 5, where was its work rerouted?",
+      "question": "Simple Line: after M1_WELD broke down at cycle 5, where was its work rerouted?",
       "style": "specific",
       "aspect": "reroute",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -792,7 +792,7 @@
     },
     {
       "id": "q044",
-      "question": "In Simple Bike Line, the welding station failed around cycle 5. Did its parts move to another machine?",
+      "question": "In Simple Line, the welding station failed around cycle 5. Did its parts move to another machine?",
       "style": "operator",
       "aspect": "reroute",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -810,7 +810,7 @@
     },
     {
       "id": "q045",
-      "question": "In Simple Bike Line, a machine that has a backup broke down. Was its work sent to another machine instead of waiting?",
+      "question": "In Simple Line, a machine that has a backup broke down. Was its work sent to another machine instead of waiting?",
       "style": "vague",
       "aspect": "reroute",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -828,7 +828,7 @@
     },
     {
       "id": "q046",
-      "question": "Simple Bike Line: raw part PART_STEEL ran out at cycle 30. How many units did the run lose?",
+      "question": "Simple Line: raw part PART_STEEL ran out at cycle 30. How many units did the run lose?",
       "style": "specific",
       "aspect": "disruption",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -846,7 +846,7 @@
     },
     {
       "id": "q047",
-      "question": "In Simple Bike Line, we ran out of steel around cycle 30. How did that change output?",
+      "question": "In Simple Line, we ran out of steel around cycle 30. How did that change output?",
       "style": "operator",
       "aspect": "disruption",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -864,7 +864,7 @@
     },
     {
       "id": "q048",
-      "question": "In Simple Bike Line, a raw material ran out partway through the run. What did it cost in finished units?",
+      "question": "In Simple Line, a raw material ran out partway through the run. What did it cost in finished units?",
       "style": "vague",
       "aspect": "disruption",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -1234,7 +1234,7 @@
     },
     {
       "id": "q071",
-      "question": "Simple Bike Line: how often did M1_WELD (welding) break down, and for how long?",
+      "question": "Simple Line: how often did M1_WELD (welding) break down, and for how long?",
       "style": "specific",
       "aspect": "machine-history",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -1250,7 +1250,7 @@
     },
     {
       "id": "q072",
-      "question": "Simple Bike Line: when M1_WELD (welding) broke down, how long did the work caught there take to move again?",
+      "question": "Simple Line: when M1_WELD (welding) broke down, how long did the work caught there take to move again?",
       "style": "specific",
       "aspect": "machine-history",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -1266,7 +1266,7 @@
     },
     {
       "id": "q073",
-      "question": "Simple Bike Line: how often did M2_WELD (welding) break down, and for how long?",
+      "question": "Simple Line: how often did M2_WELD (welding) break down, and for how long?",
       "style": "specific",
       "aspect": "machine-history",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -1282,7 +1282,7 @@
     },
     {
       "id": "q074",
-      "question": "Simple Bike Line: when M2_WELD (welding) broke down, how long did the work caught there take to move again?",
+      "question": "Simple Line: when M2_WELD (welding) broke down, how long did the work caught there take to move again?",
       "style": "specific",
       "aspect": "machine-history",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -1298,7 +1298,7 @@
     },
     {
       "id": "q075",
-      "question": "Simple Bike Line: how often did M3_CNC (CNC machining) break down, and for how long?",
+      "question": "Simple Line: how often did M3_CNC (CNC machining) break down, and for how long?",
       "style": "specific",
       "aspect": "machine-history",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -1314,7 +1314,7 @@
     },
     {
       "id": "q076",
-      "question": "Simple Bike Line: when M3_CNC (CNC machining) broke down, how long did the work caught there take to move again?",
+      "question": "Simple Line: when M3_CNC (CNC machining) broke down, how long did the work caught there take to move again?",
       "style": "specific",
       "aspect": "machine-history",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -1330,7 +1330,7 @@
     },
     {
       "id": "q077",
-      "question": "Simple Bike Line: how often did M4_CNC (CNC machining) break down, and for how long?",
+      "question": "Simple Line: how often did M4_CNC (CNC machining) break down, and for how long?",
       "style": "specific",
       "aspect": "machine-history",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -1346,7 +1346,7 @@
     },
     {
       "id": "q078",
-      "question": "Simple Bike Line: when M4_CNC (CNC machining) broke down, how long did the work caught there take to move again?",
+      "question": "Simple Line: when M4_CNC (CNC machining) broke down, how long did the work caught there take to move again?",
       "style": "specific",
       "aspect": "machine-history",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -1362,7 +1362,7 @@
     },
     {
       "id": "q079",
-      "question": "Simple Bike Line: how often did M5_MECH (mechanical assembly) break down, and for how long?",
+      "question": "Simple Line: how often did M5_MECH (mechanical assembly) break down, and for how long?",
       "style": "specific",
       "aspect": "machine-history",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -1378,7 +1378,7 @@
     },
     {
       "id": "q080",
-      "question": "Simple Bike Line: when M5_MECH (mechanical assembly) broke down, how long did the work caught there take to move again?",
+      "question": "Simple Line: when M5_MECH (mechanical assembly) broke down, how long did the work caught there take to move again?",
       "style": "specific",
       "aspect": "machine-history",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -1394,7 +1394,7 @@
     },
     {
       "id": "q081",
-      "question": "Simple Bike Line: how often did M6_MECH (mechanical assembly) break down, and for how long?",
+      "question": "Simple Line: how often did M6_MECH (mechanical assembly) break down, and for how long?",
       "style": "specific",
       "aspect": "machine-history",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -1410,7 +1410,7 @@
     },
     {
       "id": "q082",
-      "question": "Simple Bike Line: when M6_MECH (mechanical assembly) broke down, how long did the work caught there take to move again?",
+      "question": "Simple Line: when M6_MECH (mechanical assembly) broke down, how long did the work caught there take to move again?",
       "style": "specific",
       "aspect": "machine-history",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -1426,7 +1426,7 @@
     },
     {
       "id": "q083",
-      "question": "Simple Bike Line: how often did M7_COAT (coating) break down, and for how long?",
+      "question": "Simple Line: how often did M7_COAT (coating) break down, and for how long?",
       "style": "specific",
       "aspect": "machine-history",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -1442,7 +1442,7 @@
     },
     {
       "id": "q084",
-      "question": "Simple Bike Line: when M7_COAT (coating) broke down, how long did the work caught there take to move again?",
+      "question": "Simple Line: when M7_COAT (coating) broke down, how long did the work caught there take to move again?",
       "style": "specific",
       "aspect": "machine-history",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -1458,7 +1458,7 @@
     },
     {
       "id": "q085",
-      "question": "Simple Bike Line: how often did M8_COAT (coating) break down, and for how long?",
+      "question": "Simple Line: how often did M8_COAT (coating) break down, and for how long?",
       "style": "specific",
       "aspect": "machine-history",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -1474,7 +1474,7 @@
     },
     {
       "id": "q086",
-      "question": "Simple Bike Line: when M8_COAT (coating) broke down, how long did the work caught there take to move again?",
+      "question": "Simple Line: when M8_COAT (coating) broke down, how long did the work caught there take to move again?",
       "style": "specific",
       "aspect": "machine-history",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -1670,7 +1670,7 @@
     },
     {
       "id": "q097",
-      "question": "In Simple Bike Line, how often did the CNC machining stations break down, and how long were they out?",
+      "question": "In Simple Line, how often did the CNC machining stations break down, and how long were they out?",
       "style": "operator",
       "aspect": "machine-history",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -1688,7 +1688,7 @@
     },
     {
       "id": "q098",
-      "question": "In Simple Bike Line, how often did the coating stations break down, and how long were they out?",
+      "question": "In Simple Line, how often did the coating stations break down, and how long were they out?",
       "style": "operator",
       "aspect": "machine-history",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -1706,7 +1706,7 @@
     },
     {
       "id": "q099",
-      "question": "In Simple Bike Line, how often did the mechanical assembly stations break down, and how long were they out?",
+      "question": "In Simple Line, how often did the mechanical assembly stations break down, and how long were they out?",
       "style": "operator",
       "aspect": "machine-history",
       "scenarioId": "d8a5e11c5a8e2949",
@@ -1724,7 +1724,7 @@
     },
     {
       "id": "q100",
-      "question": "In Simple Bike Line, how often did the welding stations break down, and how long were they out?",
+      "question": "In Simple Line, how often did the welding stations break down, and how long were they out?",
       "style": "operator",
       "aspect": "machine-history",
       "scenarioId": "d8a5e11c5a8e2949",

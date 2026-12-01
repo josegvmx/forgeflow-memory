@@ -16,18 +16,23 @@ definitions: `src/eval/retrievalMetrics.ts`.
 - **Styles**: *specific* (ids and cycles, 54), *operator* (operation names, 30), *vague* (roles only, 16).
 - **Metrics**: recall@k ÷ min(k, |relevant|) and MRR@10.
 
-## Results (voyage-code-2, 2026-11-24)
+## Results (voyage-code-2, live store, 2026-11-30)
 
 | strategy | recall@5 | MRR@10 | specific | operator | vague |
 |---|---|---|---|---|---|
-| vector (what `/query` does today) | 0.26 | 0.28 | 0.44 | 0.05 | 0.06 |
-| fulltext (any word, `content_tsv`) | 0.17 | 0.20 | 0.20 | 0.17 | 0.06 |
-| hybrid (vector + full text, RRF) | 0.23 | 0.31 | 0.37 | 0.07 | 0.06 |
-| vector + scenario filter | 0.51 | 0.53 | 0.70 | 0.26 | 0.31 |
-| hybrid + scenario filter | 0.48 | 0.54 | 0.63 | 0.40 | 0.14 |
-| **structured** (hints read from the question) | **0.85** | **0.84** | **0.97** | **0.89** | 0.33 |
+| vector (what `/query` does today) | 0.33 | 0.35 | 0.54 | 0.09 | 0.06 |
+| fulltext (any word, `content_tsv`) | 0.14 | 0.19 | 0.17 | 0.14 | 0.06 |
+| hybrid (vector + full text, RRF) | 0.28 | 0.38 | 0.44 | 0.07 | 0.09 |
+| vector + scenario filter | 0.57 | 0.58 | 0.79 | 0.31 | 0.31 |
+| hybrid + scenario filter | 0.52 | 0.57 | 0.68 | 0.41 | 0.17 |
+| **structured** (hints read from the question) | **0.86** | **0.85** | **0.97** | **0.93** | 0.33 |
 
-Embedding spaces, searched exactly (same vectors and question set):
+The first run (2026-11-24) called the simple scenario "Simple Bike Line" in 38 questions; with its real
+name ("Simple Line") every vector-based strategy rose (vector 0.26 → 0.33, vector + scenario 0.51 → 0.57,
+structured 0.85 → 0.86): "Bike" pulled vector search towards events about the P_BIKE product. Wording in
+the question matters to embeddings as much as the stored text does.
+
+Embedding spaces, searched exactly (same vectors; earlier question wording, 2026-11-24):
 
 | text embedded | vector + scenario | hybrid + scenario | structured |
 |---|---|---|---|
@@ -50,8 +55,8 @@ Embedding spaces, searched exactly (same vectors and question set):
    lowers vector recall (0.58 → 0.53 → 0.49). It is a trade, not a loss everywhere: the sentence alone serves
    plain-language questions better (operator style 0.63 vs 0.36, reroutes 0.50 vs 0.00) and id questions worse
    (specific 0.46 vs 0.78). `structured` barely depends on it (0.83–0.85).
-5. **The HNSW index costs recall under a filter**: the same vectors give 0.58 searched exactly but 0.51 through
-   the index with the scenario filter (it takes its nearest candidates first, then filters). At ~21k events an
+5. **The HNSW index costs recall under a filter**: with the same vectors and questions (2026-11-24 wording)
+   they gave 0.58 searched exactly but 0.51 through the index with the scenario filter (it takes its nearest candidates first, then filters). At ~21k events an
    exact or per-scenario search is affordable.
 6. **Vague questions stay hard** (≤ 0.33): no event says "bottleneck" or "has a backup". Reported, not gated.
 
@@ -73,7 +78,7 @@ recall@5 ≥ 0.45. Run against a store holding the import:
 DATABASE_URL=<store with the sim export> npm run eval:gate
 ```
 
-Last run (Railway, 2026-11-24): passed — structured recall@5 0.85 / MRR 0.84, vector+scenario 0.51.
+Last run (Railway, 2026-11-30): passed — structured recall@5 0.86 / MRR 0.85, vector+scenario 0.57.
 
 ## Next (phase 4)
 `/query` still uses plain vector search (the weakest row above). Candidates: scenario filter by default,

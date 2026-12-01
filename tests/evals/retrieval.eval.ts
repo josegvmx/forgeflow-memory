@@ -33,13 +33,14 @@ beforeAll(async () => {
 afterAll(async () => { await db.end(); });
 
 describe('retrieval gate (golden-sim)', () => {
-  it('every golden query has relevant events in the store', () => {
-    if (!run) { console.warn(`[retrieval] skipped: ${skip}`); return; }
+  // Without a store the checks are reported as skipped, never as passed.
+  it('every golden query has relevant events in the store', (ctx) => {
+    if (!run) { console.warn(`[retrieval] skipped: ${skip}`); ctx.skip(); return; }
     expect(run.empty).toEqual([]);
   });
 
-  it('meets the gates in retrieval-gates.json', () => {
-    if (!run) return;
+  it('meets the gates in retrieval-gates.json', (ctx) => {
+    if (!run) { ctx.skip(); return; }
     expect(checkGates(run.summary, gates)).toEqual([]);
   });
 });
