@@ -217,7 +217,8 @@
     .recommend-result p { font-size: 14px; color: #1e293b; line-height: 1.7; }
     .recommend-result sup.cite { font-size: 10px; font-weight: 600; color: #15803d; background: #dcfce7; border-radius: 3px; padding: 0 3px; margin-left: 1px; cursor: help; }
     .cite-list { margin-top: 10px; font-size: 12px; color: #64748b; }
-    .cite-item { display: inline-block; margin-right: 10px; font-family: ui-monospace, monospace; }
+    .cite-item { display: inline-block; font-family: ui-monospace, monospace; }
+    .cite-sep { color: #cbd5e1; }
     .abstain-note { font-size: 13px; color: #92400e; background: #fef3c7; border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; }
     .cache-badge {
       display: inline-block;
@@ -323,9 +324,13 @@ function CitationList({ labels }) {
   return (
     <div className="cite-list">
       Sources:{' '}
-      {[...labels].map(([key, label]) => {
+      {[...labels].map(([key, label], i) => {
         const [kind, id] = key.split(':');
-        return <span key={key} className="cite-item" title={id}><b>{label}</b> {kind} {id.slice(0, 8)}</span>;
+        // A real separator in the text, not just CSS spacing, so copied sources stay readable.
+        return <React.Fragment key={key}>
+          {i > 0 && <span className="cite-sep"> · </span>}
+          <span className="cite-item" title={id}><b>{label}</b> {kind} {id.slice(0, 8)}</span>
+        </React.Fragment>;
       })}
     </div>
   );
