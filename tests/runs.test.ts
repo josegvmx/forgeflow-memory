@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { RunRowSchema, RunsBodySchema } from '../src/audit/runRow.js';
 
 const mockUpsertRuns = vi.fn();
-vi.mock('../src/store/runs.js', () => ({ upsertRuns: mockUpsertRuns }));
+vi.mock('../src/store/runs.js', () => ({ upsertRuns: mockUpsertRuns, queryRuns: vi.fn() }));
 const { default: runsRoute } = await import('../src/api/routes/runs.js');
 
 const app = new Hono();

@@ -27,6 +27,7 @@ interface EventRow {
 
 function rowToEvent(row: EventRow): ReasoningEvent {
   return {
+    id: String(row.id),
     scenarioId: row.scenario_id,
     nodeId: row.node_id,
     cycle: row.cycle,
@@ -94,11 +95,11 @@ async function structuredEvents(query: MemoryQuery, queryEmbedding: number[]): P
 }
 
 /**
- * Retrieve the events for a question and synthesize an answer from them.
+ * Retrieve the events for a question, without synthesis (the agentic /recommend's search_events tool).
  * Strategy: resolveStrategy (structured when a scenarioId is given, vector otherwise; `strategy`
- * overrides). Optional filters: scenarioId, nodeId, eventTypeFilter.
+ * overrides). Optional filters: scenarioId, nodeId, eventTypeFilter. Events carry their stored id.
  */
-export async function queryMemory(query: MemoryQuery): Promise<MemoryResult> {
+export async function searchEvents(query: Omit<MemoryQuery, 'debug'>): Promise<{ events: ReasoningEvent[]; strategy: QueryStrategy }> {
   const strategy = resolveStrategy(query);
   const queryEmbedding = await embed(query.context);
 
@@ -110,8 +111,12 @@ export async function queryMemory(query: MemoryQuery): Promise<MemoryResult> {
   } catch (err) {
     wrapDbError(err);
   }
+  return { events: rows.map(rowToEvent), strategy };
+}
 
-  const events = rows.map(rowToEvent);
+/** searchEvents, then synthesize an answer from the events (/query, the scenario summary). */
+export async function queryMemory(query: MemoryQuery): Promise<MemoryResult> {
+  const { events, strategy } = await searchEvents(query);
   const summary = await synthesize(query.context, events);
 
   const result: MemoryResult = { events, summary, strategy };

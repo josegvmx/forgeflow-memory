@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { ReasoningEvent } from '../types.js';
 import { withRetry } from '../lib/retry.js';
 import { SYSTEM_PROMPT, buildUserMessage, guardOutput } from '../prompts/synthesize.js';
+import { messageText } from '../lib/messageText.js';
 
 // ============================================================
 // Synthesis — LLM summarises retrieved events into an
@@ -37,9 +38,7 @@ async function synthesizeWithAnthropic(question: string, context: string, client
       messages: [{ role: 'user', content: buildUserMessage(question, context) }],
     })
   );
-  const block = message.content[0];
-  if (block.type !== 'text') throw new Error('Unexpected response type from Anthropic');
-  return block.text;
+  return messageText(message, 'synthesis');
 }
 
 async function synthesizeWithOllama(question: string, context: string): Promise<string> {

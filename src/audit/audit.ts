@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { MachineFailureEvent, RoutingAdjustmentEvent, RecoveryOutcomeEvent } from './events.js';
 import { withRetry } from '../lib/retry.js';
 import { buildAuditPrompt } from '../prompts/audit.js';
+import { messageText, jsonFromText } from '../lib/messageText.js';
 
 // ============================================================
 // Audit — did the agent behave consistently with its mode?
@@ -38,19 +39,16 @@ export async function auditFailureResponse(
     })
   );
 
-  const block = message.content[0];
-  if (block.type !== 'text') {
-    throw new Error('Unexpected response type from Claude audit call');
-  }
+  const text = messageText(message, 'Claude audit');
 
-  // Claude sometimes wraps the JSON in a markdown code block — strip it.
-  const raw = block.text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+  // Claude sometimes wraps the JSON in a markdown code block or prose — keep the object.
+  const raw = jsonFromText(text);
 
   let parsed: Omit<AuditResult, 'scenarioId' | 'failureId' | 'mode'>;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    throw new Error(`Claude returned invalid JSON for audit:\n${block.text}`);
+    throw new Error(`Claude returned invalid JSON for audit:\n${text}`);
   }
 
   return {

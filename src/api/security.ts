@@ -70,3 +70,26 @@ export function concurrencyLimit(max: number) {
     }
   };
 }
+
+type Middleware = (c: Context, next: Next) => Promise<Response | void>;
+
+/**
+ * Guard for everything under /runs except the public read: GET /runs (exact path) passes straight
+ * through; any other method or path (POST /runs: benchmark rows from the sim) runs `guards` in order.
+ * Mount it on '/runs/*' — in Hono that pattern also matches '/runs' itself.
+ */
+export function guardAllButRunsRead(...guards: Middleware[]): Middleware {
+  return async (c, next) => {
+    if (c.req.method === 'GET' && c.req.path === '/runs') return next();
+    // Run the guards as Hono's compose would: a guard that answers (returns a Response) stops the chain.
+    let i = 0;
+    // Hono's own next() resolves to the Context and some middleware (bodyLimit) returns what next()
+    // gave it, so step never hands that value back, and only a real Response counts as an answer.
+    const step: Next = async () => {
+      if (i >= guards.length) { await next(); return; }
+      const res: unknown = await guards[i++]!(c, step);
+      if (res instanceof Response) c.res = res;
+    };
+    await step();
+  };
+}

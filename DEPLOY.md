@@ -46,6 +46,7 @@ In your Railway app service → **Variables** tab, add:
 | `OPENAI_API_KEY` | your OpenAI key (if using OpenAI embeddings) |
 | `ANTHROPIC_API_KEY` | your Anthropic key |
 | `SYNTHESIS_PROVIDER` | `anthropic` |
+| `RECOMMEND_MODEL` | *(optional)* model for the agentic `/recommend`; default `claude-haiku-5-5` |
 | `PORT` | `3001` |
 | `ADMIN_TOKEN` | *(optional)* leave unset so `/ingest`, `/events` and `/audit` stay disabled; set a long random value (`openssl rand -hex 32`) only if you need to write to the live DB |
 

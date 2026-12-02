@@ -63,14 +63,18 @@ forgeflow-memory/
 │   │   ├── chunker.ts                  # format event → embeddable text
 │   │   ├── embedder.ts                 # Voyage AI / OpenAI embedding wrapper (retried)
 │   │   └── pipeline.ts                 # chunk → embed → upsert orchestration
+│   ├── agent/
+│   │   ├── recommendAgent.ts           # agentic /recommend: tool loop, citation check, abstention
+│   │   ├── tools.ts                    # search_events, query_runs (validated inputs, pinned scenario)
+│   │   └── citations.ts                # [event:<id>] / [run:<id>] parsing and checking
 │   ├── retrieval/
-│   │   ├── query.ts                    # cosine similarity search + metadata filters
+│   │   ├── query.ts                    # structured or vector search (+ synthesis for /query)
 │   │   └── synthesize.ts               # Anthropic or Ollama synthesis over retrieved events (retried)
 │   └── audit/
 │       ├── scenarioId.ts               # deterministic scenario ID from config hash
 │       ├── events.ts                   # MachineFailureEvent, RoutingAdjustmentEvent, RecoveryOutcomeEvent
 │       ├── audit.ts                    # Claude audit: did agent follow its mode? (0-1 score, retried)
-│       └── recommend.ts                # RAG-based failure recommendations + mode comparison (cached)
+│       └── recommend.ts                # failure recommendations (agentic or synthesis) + mode comparison (cached)
 ├── public/
 │   └── index.html                      # React demo UI (served at GET /)
 ├── scripts/
@@ -157,6 +161,8 @@ OPENAI_API_KEY=
 # Synthesis provider: 'anthropic' (default) or 'ollama' (free, local)
 SYNTHESIS_PROVIDER=anthropic
 ANTHROPIC_API_KEY=
+# Model for the agentic /recommend (tool use); default claude-haiku-5-5
+RECOMMEND_MODEL=
 
 # Ollama settings (only needed if SYNTHESIS_PROVIDER=ollama)
 OLLAMA_BASE_URL=http://localhost:11434
@@ -186,6 +192,7 @@ All request bodies are validated by Zod at the route boundary. Validation failur
 | `POST` | `/ingest` | Ingest an array of `ReasoningEvent[]` — clears recommendation cache |
 | `POST` | `/query` | Retrieval (structured or vector) + synthesis |
 | `POST` | `/runs` | Benchmark rows, one per run (admin) |
+| `GET` | `/runs` | Benchmark aggregates + runs, fixed filters (public, read-only) |
 | `GET` | `/health` | Health check |
 
 **POST /ingest**
@@ -227,6 +234,25 @@ Honesty columns are required: `llm_decision_share`, `llm_priced_bid_share`, `fal
 → { "inserted": 539, "updated": 1 }
 ```
 
+**GET /runs** (public, read-only) — what the benchmark page and the MCP tool `query_runs` read. Fixed
+filters, fixed aggregates, no free SQL (`src/audit/runsQuery.ts`); an unknown parameter is a 400.
+```
+GET /runs?scenario=<id>&provider=claude&model=claude-haiku-5-5&source=eval&seedMin=0&seedMax=4
+         &breakdownRate=0.03&faults=none|only|any&limit=0..200
+→ { "filters": {...}, "total": 24,
+    "groups": [ { "scenario_id", "scenario_name", "provider", "model", "n", "seeds", "units_mean",
+                  "plan_done_cycle_mean", "plan_done_share", "cost_usd", "cost_per_unit", "llm_calls",
+                  "llm_decision_share_mean", "llm_priced_bid_share_mean", "fallback_rate",
+                  "truncated_rate", "truncated_recorded" }, ... ],
+    "runs": [ { "run_id", "provider", "model", "seed", "units", "plan_done_cycle", "cost_usd",
+                "replay_url", ... }, ... ] }
+```
+One group per (scenario, provider, model), heuristic first. `faults` defaults to `none`: fault-injected
+runs answer a different question than benchmark runs. `model=none` selects rows without a model.
+`plan_done_cycle_mean` covers runs that finished the plan (`plan_done_share` of them); `cost_per_unit`
+is total cost ÷ total units; `fallback_rate` and `truncated_rate` are per LLM call (null without calls;
+truncation only over rows that recorded it). `runs` lists the newest `limit` rows (default 50, 0 = none).
+
 `debug: true` includes `_debugContext` — the raw formatted string passed to the LLM. Used by the eval pipeline for faithfulness checks.
 
 ### Scenario Audit
@@ -236,7 +262,7 @@ Honesty columns are required: `llm_decision_share`, `llm_priced_bid_share`, `fal
 | `POST` | `/scenarios` | **Removed (410 Gone).** The `scenarioId` is computed by forgeflow-sim (`src/lib/scenario/scenarioId.ts`, 16 hex characters) and sent as given; legacy `scenario_…` ids are still accepted |
 | `POST` | `/events` | Ingest a typed audit event (failure, adjustment, recovery) |
 | `POST` | `/audit` | Evaluate mode consistency, returns 0–1 score |
-| `POST` | `/recommend` | RAG recommendation — cached by (scenarioId, machineId, failureType, mode) |
+| `POST` | `/recommend` | Agentic recommendation with checked citations — cached by (scenarioId, machineId, failureType, mode) |
 | `GET` | `/scenarios/:id/summary` | All events + mode comparison for a scenario (`?strategy=structured\|vector`, default structured) |
 
 **POST /events** — `eventType` is required and drives the discriminated union validation:
@@ -262,10 +288,28 @@ Honesty columns are required: `llm_decision_share`, `llm_priced_bid_share`, `fal
 **POST /recommend**
 ```json
 { "failure": MachineFailureEvent, "scopeToScenario?": false, "skipCache?": false }
-→ { "recommendation": "...", "fromCache": true }
+→ { "recommendation": "... [event:3f1c…] ... [run:7f51…]", "fromCache": false,
+    "abstained": false, "citations": [{ "kind": "event", "id": "3f1c…" }, { "kind": "run", "id": "7f51…" }] }
 ```
 
-Cache hit returns instantly with zero embedding or LLM calls. Use `"skipCache": true` to force a fresh recommendation.
+With `SYNTHESIS_PROVIDER=anthropic` (default) the answer is agentic (`src/agent/`): the model (`RECOMMEND_MODEL`,
+default `claude-haiku-5-5`) calls two tools — `search_events` (structured retrieval, the failure's scenario
+unless another is named) and `query_runs` (the `GET /runs` aggregates) — for at most 4 rounds, then answers in
+under 150 words, citing each claim as `[event:<id>]` or `[run:<id>]`. The server then:
+- accepts the answer only if it cites at least one item, **every** citation is an id a tool returned in this
+  request, none is left unclosed, and the answer wasn't cut off at the output limit; otherwise the model gets
+  one repair turn, then the request abstains;
+- abstains when no tool returned anything citable, when no returned event is about the failed machine itself
+  (other machines' history isn't evidence for this one), or when the model says it lacks evidence. An abstention is a
+  fixed sentence (`"abstained": true`, no citations), never the model's text, and is not cached;
+- validates every tool input (strict schemas, capped sizes) and, with `scopeToScenario: true`, refuses tool
+  calls that name another scenario.
+
+Cache hit returns instantly with zero embedding or LLM calls. Use `"skipCache": true` to force a fresh
+recommendation. Cached answers are stored with their format (`recommendations.format`): answers made before
+the agentic version (`synthesis`) are misses, so they're neither served nor exempt from the rate limit, and
+the next answer replaces them. With `SYNTHESIS_PROVIDER=ollama`, `/recommend` keeps the earlier one-retrieval
+synthesis (no citations).
 
 ---
 
@@ -325,6 +369,9 @@ npm run explore -- --question "..." --topK 5 --scenario scenario_eval_001
 npm test              # unit tests (no DB or API keys required)
 npm run test:watch    # watch mode
 npm run test:eval     # RAG eval suite (requires DB + VOYAGE_API_KEY + ANTHROPIC_API_KEY)
+npm run eval:recommend  # citation eval for the agentic /recommend (store with the sim export + both keys);
+                        # gates: tests/evals/fixtures/recommend-gates.json; RECOMMEND_EVAL_OUT=<file> saves the report;
+                        # judge claude-sonnet-5-5 (JUDGE_MODEL overrides); results and history: docs/recommend-eval.md
 npm run deploy:seed   # apply schema + seed demo data (idempotent; the server also runs both at startup)
 ```
 
@@ -397,7 +444,7 @@ A React demo UI is served at `GET /` on the same host as the API (no separate de
 
 - **Query** — natural language search with topK slider, scenario and event type filters, synthesis result, and suggested query chips
 - **Scenario Summary** — all recorded events grouped by node with stats breakdown
-- **Recommend** — RAG-based failure recommendation by machine + failure type + mode, with ⚡ cache hit indicator
+- **Recommend** — agentic failure recommendation by machine + failure type + mode: citations shown as E1 / R1 marks with a sources line, an abstention note when the evidence isn't there, and a ⚡ cache hit indicator
 
 No build step — React is loaded from CDN. The UI is a single file at `public/index.html`.
 
@@ -409,7 +456,7 @@ Live demo: [forgeflow-memory-production.up.railway.app](https://forgeflow-memory
 
 The live demo is public, so the API treats every visitor as untrusted.
 
-**Write and pipeline endpoints are admin-only.** `POST /ingest`, `POST /events`, `POST /audit` and `POST /runs` require `Authorization: Bearer $ADMIN_TOKEN` (or `X-Admin-Token`). If `ADMIN_TOKEN` is not set (or is shorter than 16 characters) these endpoints return `403`, which is the default for the demo. The startup seed runs in-process and is unaffected.
+**Write and pipeline endpoints are admin-only.** `POST /ingest`, `POST /events`, `POST /audit` and `POST /runs` (everything under `/runs` except the read-only `GET /runs`) require `Authorization: Bearer $ADMIN_TOKEN` (or `X-Admin-Token`). If `ADMIN_TOKEN` is not set (or is shorter than 16 characters) these endpoints return `403`, which is the default for the demo. The startup seed runs in-process and is unaffected.
 
 **Abuse and cost limits** on the public endpoints:
 
@@ -419,6 +466,7 @@ The live demo is public, so the API treats every visitor as untrusted.
 | Global rate limit | same | 200 requests / day |
 | Concurrent LLM calls | same | 4 in flight (`MAX_CONCURRENT_LLM`), then `503` |
 | Request body size | public endpoints / admin endpoints | 16 KB / 5 MB |
+| Per-IP / global rate limit | `GET /runs` (DB read, no LLM; own budget) | 120 / hour, 20,000 / day |
 | Input validation | `/query`, `/recommend` | question ≤ 500 chars, `topK` ≤ 15, IDs `[A-Za-z0-9_.:-]{1,64}` |
 
 Cached `/recommend` answers don't count against the LLM budget. Requests blocked by the per-IP limit don't consume the global budget, so one client can't lock everyone out. Client IPs come from the proxy-appended (right-most) `X-Forwarded-For` entry, so rotating that header doesn't bypass the limit (`TRUST_PROXY_HOPS` if more proxies sit in front). Limiter memory is bounded. Error responses don't expose internal details.
@@ -431,7 +479,7 @@ These limits protect the API budget and the single instance. They are not volume
 - Input is normalised before prompting: control and zero-width characters are removed, attempts to forge the delimiter tags are neutralised, and length is capped.
 - Common jailbreak phrasings ("ignore previous instructions", "reveal your system prompt", persona switches) get a fixed refusal before any embedding or LLM spend.
 - Replies that leak the system prompt are replaced with the refusal, and the UI renders model output through DOMPurify under a strict Content-Security-Policy.
-- Only ID-shaped values (validated by regex) are interpolated into the `/recommend` prompt, and the model has no tools, so a successful injection can at worst produce an off-topic answer.
+- Only ID-shaped values (validated by regex) are interpolated into the `/recommend` prompt (never the failure's free-text `content`). The agentic `/recommend` has two read-only tools; their inputs are validated like any request, stored event text in their results is sanitised and treated as untrusted data, and an answer is shown only if every citation names an id the tools returned. A successful injection can at worst produce an abstention or an off-topic answer.
 
 ---
 

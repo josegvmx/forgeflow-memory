@@ -10,10 +10,11 @@ import auditRoute from './routes/audit.js';
 import runsRoute from './routes/runs.js';
 import { ValidationError, UpstreamError } from './errors.js';
 import { rateLimit } from './rateLimit.js';
-import { requireAdminToken, concurrencyLimit } from './security.js';
+import { requireAdminToken, concurrencyLimit, guardAllButRunsRead } from './security.js';
 import { bodyLimit } from 'hono/body-limit';
 import { secureHeaders } from 'hono/secure-headers';
 import { hasCachedRecommendation } from '../store/recommendationCache.js';
+import { recommendationFormat } from '../audit/recommend.js';
 import type { Context } from 'hono';
 
 const app = new Hono();
@@ -62,6 +63,7 @@ async function isCachedRecommendation(c: Context): Promise<boolean> {
       machineId:   String(f.metadata.machineId),
       failureType: String(f.metadata.failureType),
       mode:        f.mode,
+      format:      recommendationFormat(),
     });
   } catch {
     return false;
@@ -82,8 +84,12 @@ app.get('/scenarios/:scenarioId/summary', llmRateLimit, llmConcurrency);
 
 app.use('/ingest',  admin, adminBody);
 app.use('/ingest/*', admin, adminBody);
-app.use('/runs',    admin, adminBody);
-app.use('/runs/*',  admin, adminBody);
+// /runs: GET /runs is a public, read-only, cheap DB read with its own budget (no LLM); everything
+// else under /runs (POST: benchmark rows from the sim) is admin. Note Hono's '/runs/*' also matches
+// '/runs', so the exemption is by exact path + method, not by pattern.
+const runsReadLimit = rateLimit({ perIpLimit: 120, globalDailyLimit: 20_000 });
+app.get('/runs', runsReadLimit);
+app.use('/runs/*', guardAllButRunsRead(admin, adminBody));
 app.on('POST', ['/events', '/audit'], admin, adminBody); // POST /scenarios: 410 Gone (R14), no guard needed
 
 // Routes

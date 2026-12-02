@@ -215,6 +215,10 @@
     }
     .recommend-result h3 { font-size: 13px; font-weight: 600; color: #15803d; margin-bottom: 10px; }
     .recommend-result p { font-size: 14px; color: #1e293b; line-height: 1.7; }
+    .recommend-result sup.cite { font-size: 10px; font-weight: 600; color: #15803d; background: #dcfce7; border-radius: 3px; padding: 0 3px; margin-left: 1px; cursor: help; }
+    .cite-list { margin-top: 10px; font-size: 12px; color: #64748b; }
+    .cite-item { display: inline-block; margin-right: 10px; font-family: ui-monospace, monospace; }
+    .abstain-note { font-size: 13px; color: #92400e; background: #fef3c7; border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; }
     .cache-badge {
       display: inline-block;
       padding: 2px 8px;
@@ -284,6 +288,42 @@ async function apiErrorMessage(res) {
 function Markdown({ text }) {
   const html = DOMPurify.sanitize(marked.parse(text ?? ''));
   return <div className="md" dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+// ── Citations (agentic /recommend) ─────────────────────────────
+// [event:<uuid>] / [run:<uuid>] become small numbered marks (E1, R1…) and a sources line under the
+// answer. The server has already checked every citation; ids are UUIDs, anything else is left as text.
+const CITATION_RE = /\[\s*(event|run)\s*:\s*([^\]\s]{0,100})\s*\]/gi;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+function labelCitations(citations) {
+  const counts = { event: 0, run: 0 };
+  const labels = new Map();
+  for (const c of citations ?? []) {
+    if (!UUID_RE.test(c.id) || labels.has(`${c.kind}:${c.id}`)) continue;
+    labels.set(`${c.kind}:${c.id}`, `${c.kind === 'event' ? 'E' : 'R'}${++counts[c.kind]}`);
+  }
+  return labels;
+}
+
+function withCitationMarks(text, labels) {
+  return (text ?? '').replace(CITATION_RE, (whole, kind, id) => {
+    const label = labels.get(`${kind.toLowerCase()}:${id.toLowerCase()}`);
+    return label ? `<sup class="cite" title="${kind.toLowerCase()} ${id.toLowerCase()}">${label}</sup>` : whole;
+  });
+}
+
+function CitationList({ labels }) {
+  if (!labels.size) return null;
+  return (
+    <div className="cite-list">
+      Sources:{' '}
+      {[...labels].map(([key, label]) => {
+        const [kind, id] = key.split(':');
+        return <span key={key} className="cite-item" title={id}><b>{label}</b> {kind} {id.slice(0, 8)}</span>;
+      })}
+    </div>
+  );
 }
 
 // ── Badge helpers ──────────────────────────────────────────────
@@ -664,14 +704,22 @@ function RecommendTab() {
               {result.fromCache ? '⚡ cache hit' : '🔄 fresh'}
             </span>
           </h3>
-          <Markdown text={result.recommendation} />
+          {result.abstained && <div className="abstain-note">The service abstained: it didn't find evidence it could cite.</div>}
+          {(() => {
+            const labels = labelCitations(result.citations);
+            return <>
+              <Markdown text={withCitationMarks(result.recommendation, labels)} />
+              <CitationList labels={labels} />
+            </>;
+          })()}
         </div>
       )}
 
       {!result && !loading && (
         <div className="empty">
           <div className="empty-icon">⚙️</div>
-          <p>Select a machine and failure type to get a RAG-based recommendation.<br/>
+          <p>Select a machine and failure type. The service searches past events and benchmark runs with tools<br/>
+          and answers with checked citations, or abstains when the evidence isn't there.<br/>
           The second request for the same combination will return instantly from cache.</p>
         </div>
       )}

@@ -1,5 +1,6 @@
 import db, { wrapDbError } from './client.js';
 import type { RunRow } from '../audit/runRow.js';
+import type { RunsQuery, RunsResult, RunsGroup, RunsListRow } from '../audit/runsQuery.js';
 
 /**
  * Insert or replace benchmark rows (one per run_id), in one transaction.
@@ -52,4 +53,69 @@ export async function upsertRuns(rows: RunRow[]): Promise<{ inserted: number; up
     wrapDbError(err);
   }
   return { inserted, updated: rows.length - inserted };
+}
+
+/** The query's filters as one WHERE clause; every value is a bound parameter. */
+function runsWhere(q: RunsQuery) {
+  return db`
+    WHERE true
+      ${q.scenario !== undefined ? db`AND scenario_id = ${q.scenario}` : db``}
+      ${q.provider !== undefined ? db`AND provider = ${q.provider}` : db``}
+      ${q.model === 'none' ? db`AND model IS NULL` : q.model !== undefined ? db`AND model = ${q.model}` : db``}
+      ${q.source !== undefined ? db`AND source = ${q.source}` : db``}
+      ${q.seedMin !== undefined ? db`AND seed >= ${q.seedMin}` : db``}
+      ${q.seedMax !== undefined ? db`AND seed <= ${q.seedMax}` : db``}
+      ${q.breakdownRate !== undefined ? db`AND breakdown_rate = ${q.breakdownRate}` : db``}
+      ${q.faults === 'none' ? db`AND faults = '[]'::jsonb` : q.faults === 'only' ? db`AND faults <> '[]'::jsonb` : db``}
+  `;
+}
+
+/**
+ * Read-only benchmark query (GET /runs, MCP query_runs): fixed aggregates per (scenario, provider,
+ * model) plus the newest `limit` runs. Numbers are cast to float8 / int so postgres.js returns JS
+ * numbers, not numeric / bigint strings.
+ */
+export async function queryRuns(q: RunsQuery): Promise<RunsResult> {
+  try {
+    const where = runsWhere(q);
+    const [groups, runs, [count]] = await Promise.all([
+      db<RunsGroup[]>`
+        SELECT
+          scenario_id, max(scenario_name) AS scenario_name, provider, model,
+          count(*)::int AS n,
+          count(DISTINCT seed)::int AS seeds,
+          avg(units)::float8 AS units_mean,
+          avg(plan_done_cycle)::float8 AS plan_done_cycle_mean,
+          (count(plan_done_cycle)::float8 / count(*)) AS plan_done_share,
+          sum(cost_usd)::float8 AS cost_usd,
+          (sum(cost_usd) / nullif(sum(units), 0))::float8 AS cost_per_unit,
+          sum(llm_calls)::float8 AS llm_calls,
+          avg(llm_decision_share)::float8 AS llm_decision_share_mean,
+          avg(llm_priced_bid_share)::float8 AS llm_priced_bid_share_mean,
+          (sum(fallbacks)::float8 / nullif(sum(llm_calls), 0)) AS fallback_rate,
+          (sum(truncated)::float8 / nullif(sum(llm_calls) FILTER (WHERE truncated IS NOT NULL), 0)) AS truncated_rate,
+          count(truncated)::int AS truncated_recorded,
+          (array_agg(run_id::text ORDER BY created_at DESC, run_id))[1:20] AS sample_run_ids
+        FROM runs ${where}
+        GROUP BY scenario_id, provider, model
+        ORDER BY scenario_id, (provider = 'heuristic') DESC, provider, model NULLS FIRST
+      `,
+      q.limit > 0
+        ? db<RunsListRow[]>`
+            SELECT
+              run_id::text AS run_id, scenario_id, scenario_name, source, provider, model,
+              seed::float8 AS seed, breakdown_rate, faults, units, plan_done_cycle, cost_usd, llm_calls,
+              llm_decision_share, llm_priced_bid_share, fallbacks, truncated, replay_url,
+              to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at
+            FROM runs ${where}
+            ORDER BY created_at DESC, run_id
+            LIMIT ${q.limit}
+          `
+        : Promise.resolve([] as RunsListRow[]),
+      db<{ total: number }[]>`SELECT count(*)::int AS total FROM runs ${where}`,
+    ]);
+    return { filters: q, total: count?.total ?? 0, groups: [...groups], runs: [...runs] };
+  } catch (err) {
+    wrapDbError(err);
+  }
 }

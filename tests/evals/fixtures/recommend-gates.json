@@ -1,0 +1,21 @@
+{
+  "_comment": "Citation eval gates for the agentic /recommend (R14 phase 4, step 3). Minimums = measured on Railway (claude-haiku-5-5 answering, claude-sonnet-5-5 judging, 6 machines in 3 scenarios + 1 unknown machine, 2026-12-01) minus a margin; 6 cases is a small sample, so the margins are wide. citationValidity stays 1.0: the server refuses any answer citing an id no tool returned. History and judge choice: docs/recommend-eval.md. Raise a gate when a change measurably improves it; lower one only with a written reason.",
+  "gates": {
+    "minCases": 4,
+    "answerRate": 0.8,
+    "citationValidity": 1.0,
+    "meanFaithfulness": 0.80,
+    "minFaithfulness": 0.50,
+    "unknownMachineAbstains": true
+  },
+  "measured": {
+    "run": "docs/recommend-eval.json (2026-12-02T06:53Z)",
+    "judge": "claude-sonnet-5-5",
+    "answerRate": 1.0,
+    "citationValidity": 1.0,
+    "meanFaithfulness": 0.88,
+    "minFaithfulness": 0.55,
+    "minFaithfulnessNote": "M4_CNC: one fair point (a reroute-vs-wait comparison that only holds on average) plus two flags the judge context now prevents (the failure's cycle, a suggested action)",
+    "unknownMachineAbstains": true
+  }
+}

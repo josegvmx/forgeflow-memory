@@ -11,7 +11,14 @@ export interface CacheKey {
   machineId:   string;
   failureType: string;
   mode:        'heuristic' | 'ai';
+  /**
+   * How the answer is made ('synthesis' | 'agentic-v1', schema.sql). Only an answer in the asked
+   * format is a hit. Default 'synthesis'.
+   */
+  format?:     string;
 }
+
+const formatOf = (key: CacheKey) => key.format ?? 'synthesis';
 
 interface CacheRow {
   id:             string;
@@ -36,6 +43,7 @@ export async function getCachedRecommendation(key: CacheKey): Promise<string | n
         AND machine_id   = ${key.machineId}
         AND failure_type = ${key.failureType}
         AND mode         = ${key.mode}
+        AND format       = ${formatOf(key)}
       RETURNING id, recommendation, hit_count, created_at, updated_at
     `;
     return rows[0]?.recommendation ?? null;
@@ -56,6 +64,7 @@ export async function hasCachedRecommendation(key: CacheKey): Promise<boolean> {
         AND machine_id   = ${key.machineId}
         AND failure_type = ${key.failureType}
         AND mode         = ${key.mode}
+        AND format       = ${formatOf(key)}
       LIMIT 1
     `;
     return rows.length > 0;
@@ -74,11 +83,12 @@ export async function setCachedRecommendation(
 ): Promise<void> {
   try {
     await db`
-      INSERT INTO recommendations (scenario_id, machine_id, failure_type, mode, recommendation)
-      VALUES (${key.scenarioId}, ${key.machineId}, ${key.failureType}, ${key.mode}, ${recommendation})
+      INSERT INTO recommendations (scenario_id, machine_id, failure_type, mode, format, recommendation)
+      VALUES (${key.scenarioId}, ${key.machineId}, ${key.failureType}, ${key.mode}, ${formatOf(key)}, ${recommendation})
       ON CONFLICT (scenario_id, machine_id, failure_type, mode)
       DO UPDATE SET
         recommendation = EXCLUDED.recommendation,
+        format         = EXCLUDED.format,
         updated_at     = now()
     `;
   } catch (err) {

@@ -7,6 +7,8 @@ export const EVENT_TYPES = ['machine_failure', 'routing_adjustment', 'decision',
 export type EventType = (typeof EVENT_TYPES)[number];
 
 export interface ReasoningEvent {
+  /** Stored event id (UUID). Set on events read back from the store; absent on events being ingested. */
+  id?: string;
   scenarioId: string;
   nodeId: string;
   cycle: number;
