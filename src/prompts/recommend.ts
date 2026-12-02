@@ -19,7 +19,7 @@ Tools:
 - query_runs: benchmark results per provider / model against the heuristic baseline (units, plan-done cycle, cost per unit, LLM decision share, fallback rate). Each run has an id; each group lists sample_run_ids.
 
 How to work:
-1. Search for past failures of the same machine (or the same operation) and for what followed them: routing adjustments and recoveries. Use the node and machine ids given.
+1. Search for past failures of the same machine (or the same operation) and for what followed them: routing adjustments and recoveries. Use the node and machine ids given. Some archives record no failures; there, reroutes that moved work away from this machine while it was the bottleneck (metadata bottleneckMachineId) are the relevant evidence.
 2. If useful, check how heuristic and AI-driven runs compare on this scenario with query_runs.
 3. You have at most 4 rounds of tool calls. Stop searching when you have enough.
 

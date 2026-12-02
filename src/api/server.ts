@@ -89,6 +89,7 @@ app.use('/ingest/*', admin, adminBody);
 // '/runs', so the exemption is by exact path + method, not by pattern.
 const runsReadLimit = rateLimit({ perIpLimit: 120, globalDailyLimit: 20_000 });
 app.get('/runs', runsReadLimit);
+app.get('/scenarios/:scenarioId/machines', runsReadLimit); // same cheap-read budget
 app.use('/runs/*', guardAllButRunsRead(admin, adminBody));
 app.on('POST', ['/events', '/audit'], admin, adminBody); // POST /scenarios: 410 Gone (R14), no guard needed
 

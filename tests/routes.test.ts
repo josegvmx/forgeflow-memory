@@ -30,6 +30,9 @@ vi.mock('../src/retrieval/query.js', () => ({
   QUERY_STRATEGIES: ['structured', 'vector'],
 }));
 
+const mockListMachines = vi.fn();
+vi.mock('../src/store/machines.js', () => ({ listScenarioMachines: mockListMachines }));
+
 vi.mock('../src/audit/events.js', () => ({
   ingestAuditEvent: mockIngestAuditEvent,
 }));
@@ -512,5 +515,25 @@ describe('R14 sim episodes on /events and /ingest', () => {
 
   it('POST /query can filter on disruption', async () => {
     expect((await post('/query', { context: 'stock outs', topK: 5, eventTypeFilter: ['disruption'] })).status).toBe(200);
+  });
+});
+
+// ── GET /scenarios/:scenarioId/machines ───────────────────────────────────────
+
+describe('GET /scenarios/:scenarioId/machines', () => {
+  beforeEach(() => mockListMachines.mockReset());
+
+  it('lists the machines with breakdowns for a sim scenario', async () => {
+    mockListMachines.mockResolvedValue([{ machineId: 'M6_SURF', breakdowns: 700 }, { machineId: 'M4_ELEC', breakdowns: 683 }]);
+    const res = await get(`/scenarios/${SIM_SCENARIO_ID}/machines`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ scenarioId: SIM_SCENARIO_ID, machines: [{ machineId: 'M6_SURF', breakdowns: 700 }, { machineId: 'M4_ELEC', breakdowns: 683 }] });
+    expect(mockListMachines).toHaveBeenCalledWith(SIM_SCENARIO_ID);
+  });
+
+  it('answers 400 for a scenario id that is not one, without querying', async () => {
+    const res = await get(`/scenarios/${encodeURIComponent("x' OR 1=1")}/machines`);
+    expect(res.status).toBe(400);
+    expect(mockListMachines).not.toHaveBeenCalled();
   });
 });

@@ -246,6 +246,19 @@ describe('runRecommendAgent — abstaining', () => {
     expect(r.abstained).toBe(false);
   });
 
+  it('shows the model and the judge which machine was the bottleneck (demo metadata), never fault labels', async () => {
+    const demo = { id: EV1, scenarioId: 'scenario_demo_001', nodeId: 'transportation', cycle: 51, eventType: 'routing_adjustment', mode: 'heuristic',
+      content: 'Routed P_ALPHA to M2 (heuristic)', metadata: { bottleneckMachineId: 'M1', taskIds: ['t1'], 'fault.injected': true } };
+    mockSearchEvents.mockResolvedValue({ events: [demo], strategy: 'structured' });
+    const client = scriptedClient([{ tools: [search()] }, { text: `Work moved away from M1 to M2 [event:${EV1}].` }]);
+    const r = await runRecommendAgent({ ...failure, scenarioId: 'scenario_demo_001', nodeId: 'M1', metadata: { ...failure.metadata, machineId: 'M1' } }, { client });
+    const ev = JSON.parse(toolResults(client, 1)[0].content).events[0];
+    expect(ev.metadata).toEqual({ bottleneckMachineId: 'M1' });
+    expect(r.evidence.text.get(`event:${EV1}`)).toContain('"bottleneckMachineId":"M1"');
+    expect(r.evidence.text.get(`event:${EV1}`)).not.toContain('fault');
+    expect(r.abstained).toBe(false);
+  });
+
   it('searches again without the node filter when it finds nothing, and says so', async () => {
     const demo = { id: EV1, scenarioId: 'scenario_demo_001', nodeId: 'transportation', cycle: 51, eventType: 'routing_adjustment', mode: 'heuristic',
       content: 'Routed P_ALPHA to M6 (heuristic)' };

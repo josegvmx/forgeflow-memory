@@ -80,7 +80,9 @@ export async function getFailureRecommendation(
       scopeToScenario: options?.scopeToScenario ?? false,
       ...(options?.client ? { client: options.client } : {}),
     });
-    console.log(`[recommend] ${r.abstained ? `abstained (${r.abstainReason})` : `answered, ${r.citations.length} citations`}; ` +
+    // The model's own reason when it abstains: one line, capped, so the logs say why.
+    const why = r.abstainReason === 'model_abstained' && r.modelText ? ` "${r.modelText.replace(/\s+/g, ' ').slice(0, 200)}"` : '';
+    console.log(`[recommend] ${r.abstained ? `abstained (${r.abstainReason})${why}` : `answered, ${r.citations.length} citations`}; ` +
       `${r.toolCalls.length} tool calls, ${r.usage.calls} LLM calls (${r.stopReasons.join(' → ')}), ${r.usage.input_tokens}+${r.usage.output_tokens} tokens`);
     if (!r.abstained && !options?.noCache) await setCachedRecommendation(cacheKey, r.answer);
     return {

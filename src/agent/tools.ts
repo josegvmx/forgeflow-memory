@@ -40,7 +40,9 @@ export const TOOLS: Tool[] = [
     description: 'Search past simulation events (machine failures, routing adjustments, recoveries, disruptions, decisions). ' +
       'Defaults to the failure\'s scenario. Name machine ids, operations and cycles in the question: they narrow the search. ' +
       'Returns events with ids to cite as [event:<id>]. recordedAtCycle is when an event was recorded: a recovery or a reroute ' +
-      'is recorded when work moved again, and its content names the breakdown cycle (use the content for cycle numbers).',
+      'is recorded when work moved again, and its content names the breakdown cycle (use the content for cycle numbers). ' +
+      'metadata holds fields stored with the event; bottleneckMachineId names the machine that was the bottleneck, so a ' +
+      'reroute with bottleneckMachineId M1 moved work away from M1.',
     input_schema: {
       type: 'object',
       properties: {
@@ -84,6 +86,35 @@ const SearchInput = z.object({
 }).strict();
 
 const oneLine = (s: string, max: number) => sanitizeUntrusted(s.replace(/\s+/g, ' '), max);
+
+/** Metadata keys never shown to the model: fault.* are the eval's ground-truth labels; the rest is noise. */
+const HIDDEN_METADATA = (k: string) => k.startsWith('fault.') || k === 'taskIds' || k === 'source';
+
+/**
+ * An event's stored metadata as the model sees it: flat scalars and short scalar lists, strings
+ * sanitized and capped, hidden keys dropped. Demo events say which machine was the bottleneck only
+ * here (bottleneckMachineId), so without it a reroute away from M1 reads as an event about M2.
+ */
+export function visibleMetadata(meta: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
+  if (!meta) return undefined;
+  const out: Record<string, unknown> = {};
+  const clean = (v: unknown): unknown =>
+    typeof v === 'string' ? oneLine(v, 100)
+      : typeof v === 'number' || typeof v === 'boolean' ? v
+        : undefined;
+  for (const [k, v] of Object.entries(meta)) {
+    if (HIDDEN_METADATA(k) || !/^[A-Za-z0-9_.:-]{1,64}$/.test(k)) continue;
+    if (Array.isArray(v)) {
+      const items = v.slice(0, 10).map(clean).filter(x => x !== undefined);
+      if (items.length) out[k] = items;
+    } else {
+      const c = clean(v);
+      if (c !== undefined) out[k] = c;
+    }
+    if (Object.keys(out).length >= 15) break;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -147,8 +178,10 @@ async function runSearchEvents(id: string, raw: unknown, ctx: ToolContext): Prom
   const items = events.filter(e => e.id).map(e => {
     if (isAboutMachine(e, ctx.machineIds)) ctx.machineEvents++;
     const content = oneLine(e.content, MAX_CONTENT_CHARS);
-    ctx.evidence.add('event', e.id!, `node=${e.nodeId} recorded_at_cycle=${e.cycle} type=${e.eventType} mode=${e.mode}: ${content}`);
-    return { id: e.id, node: e.nodeId, recordedAtCycle: e.cycle, type: e.eventType, mode: e.mode, ...(e.runId ? { runId: e.runId } : {}), content };
+    const metadata = visibleMetadata(e.metadata);
+    ctx.evidence.add('event', e.id!, `node=${e.nodeId} recorded_at_cycle=${e.cycle} type=${e.eventType} mode=${e.mode}: ${content}` +
+      (metadata ? ' | metadata ' + JSON.stringify(metadata) : ''));
+    return { id: e.id, node: e.nodeId, recordedAtCycle: e.cycle, type: e.eventType, mode: e.mode, ...(e.runId ? { runId: e.runId } : {}), content, ...(metadata ? { metadata } : {}) };
   });
   return result(id, { scenarioId, strategy, count: items.length, ...(note ? { note } : {}), events: items });
 }

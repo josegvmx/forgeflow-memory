@@ -263,6 +263,7 @@ truncation only over rows that recorded it). `runs` lists the newest `limit` row
 | `POST` | `/events` | Ingest a typed audit event (failure, adjustment, recovery) |
 | `POST` | `/audit` | Evaluate mode consistency, returns 0–1 score |
 | `POST` | `/recommend` | Agentic recommendation with checked citations — cached by (scenarioId, machineId, failureType, mode) |
+| `GET` | `/scenarios/:id/machines` | Machines with recorded breakdowns, most first (public, read-only; the Recommend tab's list) |
 | `GET` | `/scenarios/:id/summary` | All events + mode comparison for a scenario (`?strategy=structured\|vector`, default structured) |
 
 **POST /events** — `eventType` is required and drives the discriminated union validation:
@@ -447,7 +448,7 @@ A React demo UI is served at `GET /` on the same host as the API (no separate de
 
 - **Query** — natural language search with topK slider, scenario and event type filters, synthesis result, and suggested query chips
 - **Scenario Summary** — all recorded events grouped by node with stats breakdown
-- **Recommend** — agentic failure recommendation by machine + failure type + mode: citations shown as E1 / R1 marks with a sources line, an abstention note when the evidence isn't there, and a ⚡ cache hit indicator
+- **Recommend** — agentic failure recommendation for a sim scenario (picked from `GET /runs`) and one of its machines (from `GET /scenarios/:id/machines`, shown as id + station, e.g. M6-SURF, with its breakdown count), by failure type + mode: citations shown as E1 / R1 marks with a sources line, an abstention note when the evidence isn't there, and a ⚡ cache hit indicator
 
 No build step — React is loaded from CDN. The UI is a single file at `public/index.html`.
 

@@ -7,6 +7,7 @@ import { ingestEvent } from '../../ingest/pipeline.js';
 import { auditFailureResponse } from '../../audit/audit.js';
 import { getFailureRecommendation, compareModesForScenario } from '../../audit/recommend.js';
 import { queryMemory, QUERY_STRATEGIES, type QueryStrategy } from '../../retrieval/query.js';
+import { listScenarioMachines } from '../../store/machines.js';
 
 const auditRoute = new Hono();
 
@@ -198,6 +199,18 @@ auditRoute.get('/scenarios/:scenarioId/summary', async (c) => {
     console.error('[summary] failed:', err);
     return c.json({ error: 'Summary failed. Please try again later.' }, 500);
   }
+});
+
+// ──────────────────────────────────────────────
+// GET /scenarios/:scenarioId/machines  (public, read-only, no LLM)
+// Machines with recorded breakdowns, most first: { scenarioId, machines: [{ machineId, breakdowns }] }
+// ──────────────────────────────────────────────
+auditRoute.get('/scenarios/:scenarioId/machines', async (c) => {
+  const scenarioId = c.req.param('scenarioId');
+  if (!ScenarioIdSchema.safeParse(scenarioId).success) {
+    return c.json({ error: 'Invalid scenarioId' }, 400);
+  }
+  return c.json({ scenarioId, machines: await listScenarioMachines(scenarioId) });
 });
 
 export default auditRoute;
