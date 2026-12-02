@@ -43,7 +43,21 @@ export interface StrategyQuery {
    */
   nodeIds?: string[];
   eventTypes?: string[];
+  /**
+   * Only events about this machine: stored under it, naming it in metadata (machineId,
+   * bottleneckMachineId), or naming it as a whole token in the text. For archives whose nodes are
+   * agent roles (the demo). Like nodeIds, it replaces the question's ids / operations.
+   */
+  aboutMachine?: string;
 }
+
+/** Whole-token match for an id inside a Postgres regex: "M6" matches "to M6", not "M6_SURF" or "M61". */
+const tokenRegex = (id: string) => `(^|[^A-Za-z0-9_])${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^A-Za-z0-9_]|$)`;
+
+/** SQL for StrategyQuery.aboutMachine (alias e). */
+export const aboutMachineSql = (tx: Tx, machine: string) => tx`AND (e.node_id = ${machine}
+  OR e.metadata->>'machineId' = ${machine} OR e.metadata->>'bottleneckMachineId' = ${machine}
+  OR e.content ~ ${tokenRegex(machine)})`;
 
 type Tx = typeof db;
 const fromEvents = (tx: Tx, space?: EmbeddingSpace) => space
@@ -62,6 +76,7 @@ export const CANDIDATES = 100;
 /** The caller's filters (StrategyQuery.nodeIds / eventTypes) as SQL; empty when absent. */
 const callerFilters = (tx: Tx, q: StrategyQuery) => tx`
   ${q.nodeIds?.length ? tx`AND e.node_id = ANY(${q.nodeIds})` : tx``}
+  ${q.aboutMachine ? aboutMachineSql(tx, q.aboutMachine) : tx``}
   ${q.eventTypes?.length ? tx`AND e.event_type = ANY(${q.eventTypes})` : tx``}`;
 
 const orQuery = (text: string) => db`replace(plainto_tsquery('english', ${text})::text, '&', '|')::tsquery`;
@@ -107,8 +122,9 @@ const byDuration = (tx: typeof db, d: number) =>
 async function structuredSearch(q: StrategyQuery, limit: number): Promise<RetrievedRow[]> {
   const h = questionHints(q.text);
   const eventTypes = q.eventTypes?.length ? q.eventTypes : h.eventType ? [h.eventType] : [];
-  let nodes = q.nodeIds?.length ? q.nodeIds : h.ids;
-  if (!q.nodeIds?.length && !nodes.length && h.ops.length) {
+  const callerNodes = Boolean(q.nodeIds?.length || q.aboutMachine);
+  let nodes = q.nodeIds?.length ? q.nodeIds : callerNodes ? [] : h.ids;
+  if (!callerNodes && !nodes.length && h.ops.length) {
     // Machines that perform the named operation(s), from their failure events in this scenario.
     nodes = (await db<{ node_id: string }[]>`
       SELECT DISTINCT node_id FROM reasoning_events
@@ -122,6 +138,7 @@ async function structuredSearch(q: StrategyQuery, limit: number): Promise<Retrie
     WHERE e.embedding IS NOT NULL AND e.scenario_id = ${q.scenarioId}
       ${eventTypes.length ? db`AND e.event_type = ANY(${eventTypes})` : db``}
       ${nodes.length ? db`AND e.node_id = ANY(${nodes})` : db``}
+      ${q.aboutMachine ? aboutMachineSql(t, q.aboutMachine) : db``}
     ORDER BY
       ${h.cycle !== null ? byCycle(t, h.cycle) : db``}
       ${h.duration !== null ? byDuration(t, h.duration) : db``}

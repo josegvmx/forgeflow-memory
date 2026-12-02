@@ -25,7 +25,7 @@ export interface ToolContext {
   evidence: EvidenceSet;
   /** The failed machine's ids (node and machine id). */
   machineIds: ReadonlySet<string>;
-  /** Events returned so far whose node is the failed machine (the server abstains at 0). */
+  /** Events returned so far that are about the failed machine (isAboutMachine; the server abstains at 0). */
   machineEvents: number;
 }
 
@@ -85,6 +85,26 @@ const SearchInput = z.object({
 
 const oneLine = (s: string, max: number) => sanitizeUntrusted(s.replace(/\s+/g, ' '), max);
 
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Whether an event is about one of the failed machine's ids. Sim events (R14) are stored under the
+ * machine (node id); the older demo archives store agent roles as nodes ("transportation") and name
+ * machines in metadata (machineId, bottleneckMachineId) or in the text ("Routed P_ALPHA to M6").
+ * Text matches whole tokens only: "M6" is not "M6_SURF".
+ */
+export function isAboutMachine(
+  e: { nodeId: string; content: string; metadata?: Record<string, unknown> },
+  machineIds: ReadonlySet<string>,
+): boolean {
+  if (machineIds.has(e.nodeId)) return true;
+  const m = e.metadata ?? {};
+  for (const k of ['machineId', 'bottleneckMachineId']) {
+    if (typeof m[k] === 'string' && machineIds.has(m[k] as string)) return true;
+  }
+  return [...machineIds].some(id => new RegExp(`(?<![A-Za-z0-9_])${escapeRe(id)}(?![A-Za-z0-9_])`).test(e.content));
+}
+
 /** A tool's answer to the model. Errors are short and carry no internals. */
 const result = (toolUseId: string, payload: unknown, isError = false): ToolResultBlockParam => ({
   type: 'tool_result',
@@ -109,20 +129,28 @@ async function runSearchEvents(id: string, raw: unknown, ctx: ToolContext): Prom
   const scenarioId = pinScenario(q.scenarioId, ctx);
   if (typeof scenarioId !== 'string') return result(id, scenarioId.error, true);
 
-  const { events, strategy } = await searchEvents({
+  const search = (filter: { nodeId: string } | { aboutMachine: string } | {}) => searchEvents({
     context: q.question,
     topK: q.topK,
     scenarioId,
-    ...(q.nodeId ? { nodeId: q.nodeId } : {}),
+    ...filter,
     ...(q.eventTypes ? { eventTypeFilter: q.eventTypes } : {}),
   });
+  let { events, strategy } = await search(q.nodeId ? { nodeId: q.nodeId } : {});
+  // Older archives (the demo) store agent roles as nodes and name machines in metadata or text: a node
+  // filter finds nothing there, so search again for events that name the machine.
+  let note: string | undefined;
+  if (q.nodeId && events.length === 0) {
+    ({ events, strategy } = await search({ aboutMachine: q.nodeId }));
+    note = `No events are stored under node ${q.nodeId}; these are events that name ${q.nodeId} in their metadata or text.`;
+  }
   const items = events.filter(e => e.id).map(e => {
-    if (ctx.machineIds.has(e.nodeId)) ctx.machineEvents++;
+    if (isAboutMachine(e, ctx.machineIds)) ctx.machineEvents++;
     const content = oneLine(e.content, MAX_CONTENT_CHARS);
     ctx.evidence.add('event', e.id!, `node=${e.nodeId} recorded_at_cycle=${e.cycle} type=${e.eventType} mode=${e.mode}: ${content}`);
     return { id: e.id, node: e.nodeId, recordedAtCycle: e.cycle, type: e.eventType, mode: e.mode, ...(e.runId ? { runId: e.runId } : {}), content };
   });
-  return result(id, { scenarioId, strategy, count: items.length, events: items });
+  return result(id, { scenarioId, strategy, count: items.length, ...(note ? { note } : {}), events: items });
 }
 
 async function runQueryRuns(id: string, raw: unknown, ctx: ToolContext): Promise<ToolResultBlockParam> {

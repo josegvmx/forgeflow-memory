@@ -1,7 +1,7 @@
 import db, { wrapDbError } from '../store/client.js';
 import { embed } from '../ingest/embedder.js';
 import { synthesize, buildContext } from './synthesize.js';
-import { retrieve } from './strategies.js';
+import { retrieve, aboutMachineSql } from './strategies.js';
 import type { MemoryQuery, MemoryResult, ReasoningEvent } from '../types.js';
 
 // ============================================================
@@ -67,10 +67,11 @@ async function vectorEvents(query: MemoryQuery, queryEmbedding: number[]): Promi
     await tx.unsafe(`SET LOCAL hnsw.ef_search = ${EF_SEARCH}`);
     return tx<EventRow[]>`
       SELECT ${EVENT_COLUMNS}
-      FROM reasoning_events
+      FROM reasoning_events e
       WHERE embedding IS NOT NULL
         ${query.scenarioId != null ? tx`AND scenario_id = ${query.scenarioId}` : tx``}
         ${query.nodeId != null ? tx`AND node_id = ${query.nodeId}` : tx``}
+        ${query.aboutMachine ? aboutMachineSql(tx as unknown as typeof db, query.aboutMachine) : tx``}
         ${query.eventTypeFilter?.length ? tx`AND event_type = ANY(${query.eventTypeFilter})` : tx``}
       ORDER BY embedding <=> ${JSON.stringify(queryEmbedding)}::vector
       LIMIT ${query.topK}
@@ -85,6 +86,7 @@ async function structuredEvents(query: MemoryQuery, queryEmbedding: number[]): P
     embedding: queryEmbedding,
     scenarioId: query.scenarioId!,
     ...(query.nodeId != null ? { nodeIds: [query.nodeId] } : {}),
+    ...(query.aboutMachine ? { aboutMachine: query.aboutMachine } : {}),
     ...(query.eventTypeFilter?.length ? { eventTypes: query.eventTypeFilter } : {}),
   }, query.topK);
   if (!ranked.length) return [];
