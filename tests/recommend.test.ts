@@ -202,7 +202,7 @@ describe('getFailureRecommendation — agentic (default provider)', () => {
     answer: `Reroute to M3 [event:${EV}].`, abstained: false, citations: [{ kind: 'event', id: EV }],
     evidence: { text: new Map([[`event:${EV}`, 'node=M1 cycle=5: M1 broke down.']]) },
     toolCalls: [{ name: 'search_events', input: { question: 'q' }, isError: false }],
-    usage: { input_tokens: 10, output_tokens: 5, calls: 2 }, ...over,
+    usage: { input_tokens: 10, output_tokens: 5, calls: 2 }, stopReasons: ['tool_use', 'end_turn'], ...over,
   });
 
   beforeEach(() => {
@@ -244,10 +244,19 @@ describe('getFailureRecommendation — agentic (default provider)', () => {
     expect(mockRunAgent).not.toHaveBeenCalled();
   });
 
+  it('neither reads nor writes the cache with noCache (the eval)', async () => {
+    mockGetCached.mockResolvedValue(`Cached [event:${EV}].`);
+    const r = await getFailureRecommendation(failure, { noCache: true });
+    expect(r.fromCache).toBe(false);
+    expect(mockGetCached).not.toHaveBeenCalled();
+    expect(mockSetCached).not.toHaveBeenCalled();
+  });
+
   it('adds the evidence and tool calls only with debug', async () => {
     expect((await getFailureRecommendation(failure)).debug).toBeUndefined();
     const r = await getFailureRecommendation(failure, { skipCache: true, debug: true });
     expect(r.debug?.evidence).toEqual({ [`event:${EV}`]: 'node=M1 cycle=5: M1 broke down.' });
     expect(r.debug?.toolCalls).toHaveLength(1);
+    expect(r.debug?.stopReasons).toEqual(['tool_use', 'end_turn']);
   });
 });

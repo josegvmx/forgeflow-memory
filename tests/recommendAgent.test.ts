@@ -27,7 +27,7 @@ const failure: MachineFailureEvent = {
 
 // ── A scripted model ─────────────────────────────────────────────────────────
 
-type Turn = { text?: string; tools?: Array<{ name: string; input: unknown }> };
+type Turn = { text?: string; tools?: Array<{ name: string; input: unknown }>; stop?: string };
 function scriptedClient(turns: Turn[]) {
   const calls: any[] = [];
   let n = 0;
@@ -42,7 +42,7 @@ function scriptedClient(turns: Turn[]) {
         if (t.text !== undefined) content.push({ type: 'text', text: t.text });
         (t.tools ?? []).forEach((u, i) => content.push({ type: 'tool_use', id: `tu_${n}_${i}`, name: u.name, input: u.input }));
         return { id: `msg_${n}`, type: 'message', role: 'assistant', model: params.model, content,
-          stop_reason: t.tools?.length ? 'tool_use' : 'end_turn', stop_sequence: null, usage: { input_tokens: 100, output_tokens: 20 } };
+          stop_reason: t.stop ?? (t.tools?.length ? 'tool_use' : 'end_turn'), stop_sequence: null, usage: { input_tokens: 100, output_tokens: 20 } };
       }),
     },
   };
@@ -160,6 +160,38 @@ describe('runRecommendAgent — citation check', () => {
   it('treats a citation of the wrong kind as unknown (an event id cited as a run)', async () => {
     const client = scriptedClient([{ tools: [search()] }, { text: `x [run:${EV1}]` }, { text: `x [run:${EV1}]` }]);
     expect((await runRecommendAgent(failure, { client })).abstainReason).toBe('citations_failed');
+  });
+
+  it('rejects an answer cut off by max_tokens even when its citations are valid, asking for a shorter one', async () => {
+    const client = scriptedClient([
+      { tools: [search()] },
+      { text: `- Rerouted before [event:${EV1}].\n- Then it`, stop: 'max_tokens' },
+      { text: `Rerouted before [event:${EV1}].` },
+    ]);
+    const r = await runRecommendAgent(failure, { client });
+    expect(lastUserText(client, 2)).toMatch(/cut off.*under 150 words/);
+    expect(r).toMatchObject({ abstained: false, answer: `Rerouted before [event:${EV1}].` });
+    expect(r.stopReasons).toEqual(['tool_use', 'max_tokens', 'end_turn']);
+  });
+
+  it("abstains ('truncated') when the rewrite is cut off too", async () => {
+    const client = scriptedClient([
+      { tools: [search()] },
+      { text: `a [event:${EV1}] and`, stop: 'max_tokens' },
+      { text: `b [event:${EV1}] and`, stop: 'max_tokens' },
+    ]);
+    expect(await runRecommendAgent(failure, { client })).toMatchObject({ abstained: true, abstainReason: 'truncated', citations: [] });
+  });
+
+  it('treats a citation left unclosed as a bad citation (the cut-off "[run:3591…" case)', async () => {
+    const client = scriptedClient([
+      { tools: [search()] },
+      { text: `Waits ran 3 cycles [event:${EV1}]. Benchmark: 23.3 units [run:35911513-1de9-8670-a3ca-33cce31` },
+      { text: `Waits ran 3 cycles [event:${EV1}].` },
+    ]);
+    const r = await runRecommendAgent(failure, { client });
+    expect(lastUserText(client, 2)).toMatch(/unclosed: \[run:35911513-1de9-8670-a3ca-33cce31\]/);
+    expect(r.citations).toEqual([{ kind: 'event', id: EV1 }]);
   });
 
   it('abstains if the repair turn goes back to calling tools', async () => {

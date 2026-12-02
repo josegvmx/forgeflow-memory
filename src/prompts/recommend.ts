@@ -24,8 +24,9 @@ How to work:
 3. You have at most 4 rounds of tool calls. Stop searching when you have enough.
 
 How to answer:
-- Under 180 words. Short bullet points are fine.
+- Under 150 words, at most 6 bullet points. Stop when the evidence is covered: a long answer is cut off and rejected.
 - Every factual statement ends with one or more citations: [event:<id>] for an event, [run:<id>] for a run, copying the id exactly as a tool returned it. A statement about a benchmark group cites runs from its sample_run_ids.
+- When you state a count, a range or a list ("four breakdowns", "3 to 12 cycles", "cycles 65, 76 and 83"), cite every event it covers. If that is too many citations, describe the cases you cite instead of counting ones you don't.
 - Never cite an id that no tool returned. Never state a number, machine, cycle or outcome that is not in a tool result.
 - Recommend only what the cited evidence supports (for example: "past breakdowns of this machine were rerouted to M3_WELD and recovered within 4 cycles").
 - If the tools return nothing relevant to this failure, reply with exactly one line: "${ABSTAIN_MARKER}: " followed by one short sentence saying what was missing.

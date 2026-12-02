@@ -25,6 +25,8 @@ export interface RecommendCaseResult {
   violations: string[];
   toolCalls: number;
   llmCalls: number;
+  /** stop_reason of each model call (max_tokens there explains a cut-off answer). */
+  stopReasons: string[];
   tokens: { input: number; output: number };
 }
 
@@ -54,11 +56,17 @@ export interface RecommendGates {
   unknownMachineAbstains: boolean;
 }
 
+/** Told to the judge whenever a cited run came back inside a benchmark group. */
+export const GROUP_CITATION_NOTE =
+  'How to read run citations: a line starting with "group" is a benchmark group (all runs of one provider and model ' +
+  'on this scenario) that listed this run among its sample runs. Citing a sample run is how the answer cites that ' +
+  "group, so the group's statistics (n, means, shares, rates) count as supported by the citation.";
+
 /** The judge's source block: the cited items only, each under its citation. */
 export function citedEvidenceContext(citations: Citation[], evidence: Record<string, string>): string {
-  return citations
-    .map(c => `[${c.kind}:${c.id}]\n${evidence[`${c.kind}:${c.id}`] ?? '(not returned by any tool)'}`)
-    .join('\n---\n');
+  const blocks = citations.map(c => `[${c.kind}:${c.id}]\n${evidence[`${c.kind}:${c.id}`] ?? '(not returned by any tool)'}`);
+  const hasGroup = citations.some(c => c.kind === 'run' && (evidence[`run:${c.id}`] ?? '').split('\n').some(l => l.startsWith('group ')));
+  return [...(hasGroup ? [GROUP_CITATION_NOTE] : []), ...blocks].join('\n---\n');
 }
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);

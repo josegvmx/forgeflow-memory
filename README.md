@@ -295,9 +295,10 @@ truncation only over rows that recorded it). `runs` lists the newest `limit` row
 With `SYNTHESIS_PROVIDER=anthropic` (default) the answer is agentic (`src/agent/`): the model (`RECOMMEND_MODEL`,
 default `claude-haiku-5-5`) calls two tools — `search_events` (structured retrieval, the failure's scenario
 unless another is named) and `query_runs` (the `GET /runs` aggregates) — for at most 4 rounds, then answers in
-under 180 words, citing each claim as `[event:<id>]` or `[run:<id>]`. The server then:
-- accepts the answer only if it cites at least one item and **every** citation is an id a tool returned in this
-  request; otherwise the model gets one repair turn, then the request abstains;
+under 150 words, citing each claim as `[event:<id>]` or `[run:<id>]`. The server then:
+- accepts the answer only if it cites at least one item, **every** citation is an id a tool returned in this
+  request, none is left unclosed, and the answer wasn't cut off at the output limit; otherwise the model gets
+  one repair turn, then the request abstains;
 - abstains when no tool returned anything citable or the model says it lacks evidence. An abstention is a
   fixed sentence (`"abstained": true`, no citations), never the model's text, and is not cached;
 - validates every tool input (strict schemas, capped sizes) and, with `scopeToScenario: true`, refuses tool

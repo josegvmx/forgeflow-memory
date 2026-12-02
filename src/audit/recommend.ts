@@ -34,7 +34,7 @@ export interface RecommendationResult {
   /** Agentic only: the evidence the answer cites, each checked against what the tools returned. */
   citations?: Citation[];
   /** Agentic, with options.debug only (the citation eval): never sent by the route. */
-  debug?: Pick<AgentResult, 'abstainReason' | 'toolCalls' | 'usage' | 'modelText'> & { evidence: Record<string, string> };
+  debug?: Pick<AgentResult, 'abstainReason' | 'toolCalls' | 'usage' | 'modelText' | 'stopReasons'> & { evidence: Record<string, string> };
 }
 
 /**
@@ -46,7 +46,15 @@ export interface RecommendationResult {
  */
 export async function getFailureRecommendation(
   failure: MachineFailureEvent,
-  options?: { scopeToScenario?: boolean; skipCache?: boolean; debug?: boolean; client?: MessagesClient }
+  options?: {
+    scopeToScenario?: boolean;
+    /** Don't read the cache (the fresh answer is still stored). */
+    skipCache?: boolean;
+    /** Neither read nor write the cache (the citation eval: its answers never reach visitors). */
+    noCache?: boolean;
+    debug?: boolean;
+    client?: MessagesClient;
+  }
 ): Promise<RecommendationResult> {
   const format = recommendationFormat();
   const cacheKey: CacheKey = {
@@ -58,7 +66,7 @@ export async function getFailureRecommendation(
   };
 
   // Cache lookup (skip if caller explicitly bypasses)
-  if (!options?.skipCache) {
+  if (!options?.skipCache && !options?.noCache) {
     const cached = await getCachedRecommendation(cacheKey);
     if (cached) {
       return format === 'agentic-v1'
@@ -73,8 +81,8 @@ export async function getFailureRecommendation(
       ...(options?.client ? { client: options.client } : {}),
     });
     console.log(`[recommend] ${r.abstained ? `abstained (${r.abstainReason})` : `answered, ${r.citations.length} citations`}; ` +
-      `${r.toolCalls.length} tool calls, ${r.usage.calls} LLM calls, ${r.usage.input_tokens}+${r.usage.output_tokens} tokens`);
-    if (!r.abstained) await setCachedRecommendation(cacheKey, r.answer);
+      `${r.toolCalls.length} tool calls, ${r.usage.calls} LLM calls (${r.stopReasons.join(' → ')}), ${r.usage.input_tokens}+${r.usage.output_tokens} tokens`);
+    if (!r.abstained && !options?.noCache) await setCachedRecommendation(cacheKey, r.answer);
     return {
       recommendation: r.answer,
       fromCache: false,
@@ -85,6 +93,7 @@ export async function getFailureRecommendation(
           ...(r.abstainReason ? { abstainReason: r.abstainReason } : {}),
           toolCalls: r.toolCalls,
           usage: r.usage,
+          stopReasons: r.stopReasons,
           ...(r.modelText !== undefined ? { modelText: r.modelText } : {}),
           evidence: Object.fromEntries(r.evidence.text),
         },

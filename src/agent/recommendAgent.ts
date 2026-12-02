@@ -20,13 +20,15 @@ import type { MachineFailureEvent } from '../audit/events.js';
 //   - runs at most MAX_TOOL_ROUNDS rounds of tool calls, then expects an answer;
 //   - abstains when no tool returned anything citable, or the model says INSUFFICIENT_EVIDENCE;
 //   - accepts the answer only if it cites ≥ 1 item and every citation is an id a tool returned in this
-//     request; otherwise the model gets one repair turn, then the request abstains.
+//     request, none left unclosed, and the answer wasn't cut off (max_tokens); otherwise the model gets
+//     one repair turn, then the request abstains.
 // An abstention is a fixed sentence, never the model's text.
 // ============================================================
 
 export const DEFAULT_RECOMMEND_MODEL = 'claude-haiku-5-5';
 export const MAX_TOOL_ROUNDS = 4;
-const MAX_TOKENS = 1024;
+/** Room for a short answer and any hidden reasoning; an answer that still hits it is rejected, not shown. */
+const MAX_TOKENS = 2048;
 
 /** The slice of the Anthropic client the agent uses (tests pass a scripted fake). */
 export interface MessagesClient {
@@ -41,7 +43,7 @@ export interface AgentOptions {
   scopeToScenario?: boolean;
 }
 
-export type AbstainReason = 'no_evidence' | 'model_abstained' | 'citations_failed' | 'tool_budget' | 'output_guard';
+export type AbstainReason = 'no_evidence' | 'model_abstained' | 'citations_failed' | 'truncated' | 'tool_budget' | 'output_guard';
 
 export interface AgentResult {
   answer: string;
@@ -53,6 +55,8 @@ export interface AgentResult {
   evidence: EvidenceSet;
   toolCalls: Array<{ name: string; input: unknown; isError: boolean }>;
   usage: { input_tokens: number; output_tokens: number; calls: number };
+  /** stop_reason of every model call, in order (end_turn, tool_use, max_tokens…). */
+  stopReasons: string[];
   /** What the model last wrote, before any abstention replaced it (debug / logs only). */
   modelText?: string;
 }
@@ -70,6 +74,7 @@ export async function runRecommendAgent(failure: MachineFailureEvent, options: A
   const ctx = { scenarioId: failure.scenarioId, scopeToScenario: options.scopeToScenario ?? false, evidence };
   const toolCalls: AgentResult['toolCalls'] = [];
   const usage = { input_tokens: 0, output_tokens: 0, calls: 0 };
+  const stopReasons: string[] = [];
   const messages: MessageParam[] = [{ role: 'user', content: buildRecommendUserMessage(failure) }];
 
   const call = async (): Promise<Message> => {
@@ -80,11 +85,12 @@ export async function runRecommendAgent(failure: MachineFailureEvent, options: A
     usage.calls++;
     usage.input_tokens += res.usage?.input_tokens ?? 0;
     usage.output_tokens += res.usage?.output_tokens ?? 0;
+    stopReasons.push(res.stop_reason ?? 'null');
     return res;
   };
 
   const done = (partial: Pick<AgentResult, 'answer' | 'abstained' | 'citations'> & { abstainReason?: AbstainReason; modelText?: string }): AgentResult =>
-    ({ ...partial, evidence, toolCalls, usage });
+    ({ ...partial, evidence, toolCalls, usage, stopReasons });
   const abstain = (abstainReason: AbstainReason, modelText?: string) =>
     done({ answer: abstainText(failure), abstained: true, citations: [], abstainReason, ...(modelText !== undefined ? { modelText } : {}) });
 
@@ -112,13 +118,16 @@ export async function runRecommendAgent(failure: MachineFailureEvent, options: A
     if (evidence.size === 0) return abstain('no_evidence', text);
     if (isAbstention(text)) return abstain('model_abstained', text);
 
+    const truncated = res.stop_reason === 'max_tokens';
     const check = checkCitations(text, evidence);
-    if (check.ok) return done({ answer: text, abstained: false, citations: check.cited });
-    if (attempt >= 1) return abstain('citations_failed', text);
+    if (check.ok && !truncated) return done({ answer: text, abstained: false, citations: check.cited });
+    if (attempt >= 1) return abstain(truncated ? 'truncated' : 'citations_failed', text);
 
-    const problem = check.cited.length === 0
-      ? 'it has no citations.'
-      : `it cites ids that no tool returned: ${check.unknown.slice(0, 5).map(formatCitation).join(', ')}.`;
+    const problem = truncated
+      ? 'it was cut off before the end. Keep it under 150 words and at most 6 bullet points.'
+      : check.cited.length === 0
+        ? 'it has no citations.'
+        : `it cites ids that no tool returned or leaves a citation unclosed: ${check.unknown.slice(0, 5).map(formatCitation).join(', ')}.`;
     messages.push({ role: 'assistant', content: res.content });
     messages.push({ role: 'user', content: buildCitationRepairMessage(problem) });
     res = await call();

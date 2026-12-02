@@ -11,6 +11,8 @@ export interface Citation { kind: CitationKind; id: string }
 
 /** Anything shaped like a citation, valid or not: [event:…] / [run:…] (case-insensitive kind). */
 const CITATION_LIKE = /\[\s*(event|run)\s*:\s*([^\]\s]{0,100})\s*\]/gi;
+/** Every opening of a citation, closed or not: a cut-off "[run:3591…" is caught, not skipped. */
+const CITATION_OPENING = /\[\s*(event|run)\s*:\s*([^\]\s]{0,100})(\s*\])?/gi;
 
 const key = (c: Citation) => `${c.kind}:${c.id}`;
 
@@ -50,18 +52,30 @@ export function extractCitations(text: string): Citation[] {
   return out;
 }
 
+/** Citations opened but never closed ("[run:3591…" at the end of a cut-off answer). */
+export function danglingCitations(text: string): Citation[] {
+  const out: Citation[] = [];
+  for (const m of text.matchAll(CITATION_OPENING)) {
+    if (!m[3]) out.push({ kind: m[1]!.toLowerCase() as CitationKind, id: m[2]!.toLowerCase() });
+  }
+  return out;
+}
+
 export interface CitationCheck {
   ok: boolean;
   cited: Citation[];
-  /** Cited but never returned by a tool (or malformed). */
+  /** Cited but never returned by a tool, malformed, or never closed. */
   unknown: Citation[];
+  /** The unclosed ones among `unknown`. */
+  dangling: Citation[];
 }
 
-/** An answer passes when it cites at least one item and every citation is in `evidence`. */
+/** An answer passes when it cites at least one item, every citation is in `evidence`, and none is left open. */
 export function checkCitations(text: string, evidence: EvidenceSet): CitationCheck {
   const cited = extractCitations(text);
-  const unknown = cited.filter(c => !evidence.has(c));
-  return { ok: cited.length > 0 && unknown.length === 0, cited, unknown };
+  const dangling = danglingCitations(text);
+  const unknown = [...cited.filter(c => !evidence.has(c)), ...dangling];
+  return { ok: cited.length > 0 && unknown.length === 0, cited, unknown, dangling };
 }
 
 /** "[event:ab12…]" for messages that name citations. */

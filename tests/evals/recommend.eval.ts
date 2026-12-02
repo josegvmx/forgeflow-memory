@@ -18,7 +18,7 @@ import type { MachineFailureEvent } from '../../src/audit/events.js';
 // Citation eval — agentic /recommend (R14 phase 4, step 3) — npm run eval:recommend
 //
 // Against the store in DATABASE_URL (it must hold the sim export): for the 2 machines with the most
-// breakdowns in each of up to 3 scenarios, ask for a recommendation (cache skipped), then
+// breakdowns in each of up to 3 scenarios, ask for a recommendation (cache neither read nor written), then
 //   - every citation must be an id a tool returned (the server enforces it; checked end to end),
 //   - the judge scores each answer against the items it CITES only,
 //   - a machine that isn't in the store must get an abstention.
@@ -40,7 +40,7 @@ const failureFor = (scenarioId: string, machineId: string, cycle: number): Machi
 });
 
 async function runCase(label: string, failure: MachineFailureEvent, expectAbstain: boolean): Promise<RecommendCaseResult> {
-  const r = await getFailureRecommendation(failure, { scopeToScenario: true, skipCache: true, debug: true });
+  const r = await getFailureRecommendation(failure, { scopeToScenario: true, noCache: true, debug: true });
   const evidenceMap = r.debug?.evidence ?? {};
   const evidence = new EvidenceSet();
   for (const k of Object.keys(evidenceMap)) {
@@ -62,7 +62,7 @@ async function runCase(label: string, failure: MachineFailureEvent, expectAbstai
     label, expectAbstain, abstained: r.abstained ?? false,
     ...(r.debug?.abstainReason ? { abstainReason: r.debug.abstainReason } : {}),
     answer: r.recommendation, citations, unknownCitations, faithfulness, violations,
-    toolCalls: r.debug?.toolCalls.length ?? 0, llmCalls: usage.calls,
+    toolCalls: r.debug?.toolCalls.length ?? 0, llmCalls: usage.calls, stopReasons: r.debug?.stopReasons ?? [],
     tokens: { input: usage.input_tokens, output: usage.output_tokens },
   };
 }

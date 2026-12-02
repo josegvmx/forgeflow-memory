@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { EvidenceSet, extractCitations, checkCitations } from '../src/agent/citations.js';
+import { EvidenceSet, extractCitations, checkCitations, danglingCitations } from '../src/agent/citations.js';
 
 const EV = '3f1c2b9e-0d7a-4c55-9a1e-6b2f8d4e7a10';
 const RUN = '7f51d3c8-fdf3-8a87-ab31-76b1cd86e2cf';
@@ -36,8 +36,22 @@ describe('checkCitations', () => {
     expect(c.unknown).toEqual([{ kind: 'event', id: RUN }]);
   });
 
+  it('fails on a citation left unclosed, even when every closed one is valid', () => {
+    const c = checkCitations(`x [event:${EV}]. Benchmark [run:${RUN.slice(0, 30)}`, evidence);
+    expect(c.ok).toBe(false);
+    expect(c.dangling).toEqual([{ kind: 'run', id: RUN.slice(0, 30) }]);
+    expect(c.unknown).toEqual(c.dangling);
+  });
+
   it('fails without any citation', () => {
     expect(checkCitations('Reroute to M3.', evidence)).toMatchObject({ ok: false, cited: [] });
+  });
+});
+
+describe('danglingCitations', () => {
+  it('finds openings without a closing bracket, wherever they are', () => {
+    expect(danglingCitations(`a [event:${EV} b [run:12] c [run:`)).toEqual([{ kind: 'event', id: EV }, { kind: 'run', id: '' }]);
+    expect(danglingCitations(`a [event:${EV}] [ run : 12 ]`)).toEqual([]);
   });
 });
 

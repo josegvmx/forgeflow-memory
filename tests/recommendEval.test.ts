@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { citedEvidenceContext, summarizeRecommendEval, checkRecommendGates, type RecommendCaseResult } from '../src/eval/recommendEval.js';
+import { citedEvidenceContext, summarizeRecommendEval, checkRecommendGates, GROUP_CITATION_NOTE, type RecommendCaseResult } from '../src/eval/recommendEval.js';
 
 const EV = '3f1c2b9e-0d7a-4c55-9a1e-6b2f8d4e7a10';
 const RUN = '7f51d3c8-fdf3-8a87-ab31-76b1cd86e2cf';
 const base: RecommendCaseResult = {
   label: 'x', expectAbstain: false, abstained: false, answer: 'a', citations: [{ kind: 'event', id: EV }], unknownCitations: [],
-  faithfulness: 1, violations: [], toolCalls: 2, llmCalls: 3, tokens: { input: 100, output: 10 },
+  faithfulness: 1, violations: [], toolCalls: 2, llmCalls: 3, stopReasons: ['tool_use', 'end_turn'], tokens: { input: 100, output: 10 },
 };
 const gates = { minCases: 2, answerRate: 0.6, citationValidity: 1, meanFaithfulness: 0.8, minFaithfulness: 0.5, unknownMachineAbstains: true };
 
@@ -13,6 +13,13 @@ describe('citedEvidenceContext', () => {
   it('lists only the cited items, each under its citation; a missing one says so', () => {
     const ctx = citedEvidenceContext([{ kind: 'event', id: EV }, { kind: 'run', id: RUN }], { [`event:${EV}`]: 'node=M1: broke down', 'event:other': 'unused' });
     expect(ctx).toBe(`[event:${EV}]\nnode=M1: broke down\n---\n[run:${RUN}]\n(not returned by any tool)`);
+  });
+
+  it("tells the judge that a run cited from a group stands for the group's statistics", () => {
+    const ctx = citedEvidenceContext([{ kind: 'run', id: RUN }], { [`run:${RUN}`]: 'run {"units":7}\ngroup {"n":180,"units_mean":13}' });
+    expect(ctx.startsWith(GROUP_CITATION_NOTE)).toBe(true);
+    expect(ctx).toContain('group {"n":180');
+    expect(citedEvidenceContext([{ kind: 'run', id: RUN }], { [`run:${RUN}`]: 'run {"units":7}' })).not.toContain(GROUP_CITATION_NOTE);
   });
 });
 
