@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { secureHeaders } from 'hono/secure-headers';
-import { RunsQuerySchema } from '../src/audit/runsQuery.js';
+import { RunsQuerySchema, flagsParam } from '../src/audit/runsQuery.js';
 import { requireAdminToken, guardAllButRunsRead } from '../src/api/security.js';
 
 // GET /runs (R14 phase 4, step 2): fixed filters, fixed aggregates, public read; POST stays admin.
@@ -35,8 +35,29 @@ describe('RunsQuerySchema', () => {
     }
   });
 
+  it('reads a flag arm: "default" = no flags set, else exact KEY=value pairs', () => {
+    expect(RunsQuerySchema.parse({ flags: 'default' }).flags).toEqual({});
+    expect(RunsQuerySchema.parse({ flags: 'FORGEFLOW_CONSTRAINT_ROPE=false, FORGEFLOW_DBR_ROPE_WIP=false' }).flags)
+      .toEqual({ FORGEFLOW_CONSTRAINT_ROPE: 'false', FORGEFLOW_DBR_ROPE_WIP: 'false' });
+  });
+
+  it('flagsParam is the inverse the page sends back (sorted keys)', () => {
+    expect(flagsParam({})).toBe('default');
+    const flags = { FORGEFLOW_Z: 'true', FORGEFLOW_A: '0.5' };
+    expect(flagsParam(flags)).toBe('FORGEFLOW_A=0.5,FORGEFLOW_Z=true');
+    expect(RunsQuerySchema.parse({ flags: flagsParam(flags) }).flags).toEqual(flags);
+  });
+
+  it('breakdownRate "none" selects runs without a recorded rate', () => {
+    expect(RunsQuerySchema.parse({ breakdownRate: 'none' }).breakdownRate).toBe('none');
+  });
+
   it.each([
     ['an unknown parameter (no free SQL)', { sql: 'select 1' }],
+    ['flags with SQL in them', { flags: "A=1' OR '1'='1" }],
+    ['flags without a value', { flags: 'FORGEFLOW_X' }],
+    ['a repeated flag', { flags: 'A=1,A=2' }],
+    ['an empty flag pair', { flags: 'A=1,' }],
     ['a bad scenario id', { scenario: "x' OR 1=1" }],
     ['a provider with spaces', { provider: 'a b' }],
     ['a model with quotes', { model: "x'y" }],

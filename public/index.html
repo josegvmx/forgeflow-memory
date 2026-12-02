@@ -9,6 +9,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/4.3.0/marked.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
+  <script type="module" src="/benchmark.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -253,6 +254,28 @@
       max-width: 100%;
     }
     .chip:hover { border-color: #3b82f6; color: #3b82f6; background: #eff6ff; }
+
+    /* ── Benchmark ── */
+    .bench-intro { font-size: 13px; color: #64748b; line-height: 1.6; margin-bottom: 18px; }
+    .bench-table-wrap { overflow-x: auto; background: white; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 20px; }
+    .bench-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .bench-table th { text-align: right; font-size: 11px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.03em; padding: 10px 8px; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+    .bench-table td { text-align: right; padding: 10px 8px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .bench-table th:first-child, .bench-table td:first-child { text-align: left; }
+    .bench-table tr.clickable { cursor: pointer; }
+    .bench-table tr.clickable:hover td { background: #f8fafc; }
+    .bench-table tr.selected td { background: #eff6ff; }
+    .bench-table tr.baseline td { background: #f8fafc; }
+    .bench-table td.note { text-align: left; font-size: 12px; color: #92400e; background: #fffbeb; padding: 6px 12px; white-space: normal; }
+    .bench-name { font-weight: 600; color: #0f172a; }
+    .bench-model { font-size: 12px; color: #64748b; font-weight: 400; }
+    .bench-model.stacked { display: block; margin-top: 1px; }
+    .delta-up { color: #15803d; font-weight: 600; }
+    .delta-down { color: #b91c1c; font-weight: 600; }
+    .delta-sub { display: block; font-size: 11px; color: #94a3b8; font-weight: 400; }
+    .bench-banner { font-size: 13px; color: #475569; background: #f1f5f9; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; line-height: 1.5; }
+    .bench-table a { color: #2563eb; text-decoration: none; }
+    .bench-table a:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
@@ -786,9 +809,264 @@ function RecommendTab() {
   );
 }
 
+// ── BenchmarkTab ───────────────────────────────────────────────
+// Per scenario and condition (breakdown rate + flag arm): each provider/model against the heuristic,
+// paired by seed. Logic in /benchmark.js (window.Benchmark); data from GET /runs (read-only).
+function BenchmarkTab() {
+  const B = window.Benchmark;
+  const [scenarios, setScenarios]   = useState([]);
+  const [scenarioId, setScenarioId] = useState('');
+  const [conditions, setConditions] = useState([]);
+  const [condKey, setCondKey]       = useState('');
+  const [data, setData]             = useState(null);   // GET /runs for the condition
+  const [selected, setSelected]     = useState(null);   // group key filtering the runs list
+  const [loading, setLoading]       = useState(false);
+  const [error, setError]           = useState(null);
+
+  const getRuns = async (params) => {
+    const res = await fetch('/runs?' + new URLSearchParams(params));
+    if (!res.ok) throw new Error(await apiErrorMessage(res));
+    return res.json();
+  };
+
+  // Scenarios with runs: ones where an AI provider ran come first.
+  useEffect(() => {
+    (async () => {
+      try {
+        const { groups } = await getRuns({ limit: '0' });
+        const byId = new Map();
+        for (const g of groups) {
+          const s = byId.get(g.scenario_id) ?? { id: g.scenario_id, name: g.scenario_name, runs: 0, ai: 0 };
+          s.runs += g.n;
+          if (!B.isHeuristic(g.provider)) s.ai += 1;
+          byId.set(g.scenario_id, s);
+        }
+        const list = [...byId.values()].sort((a, b) => b.ai - a.ai || a.name.localeCompare(b.name));
+        setScenarios(list);
+        if (list.length) setScenarioId(list[0].id);
+      } catch (e) {
+        setError(`Couldn't load scenarios: ${e.message}`);
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (!scenarioId) return;
+    setConditions([]); setCondKey(''); setData(null); setSelected(null);
+    (async () => {
+      try {
+        const { conditions } = await getRuns({ scenario: scenarioId, limit: '0' });
+        setConditions(conditions);
+        const c = B.pickCondition(conditions);
+        if (c) setCondKey(B.conditionKey(c));
+      } catch (e) {
+        setError(`Couldn't load conditions: ${e.message}`);
+      }
+    })();
+  }, [scenarioId]);
+
+  const condition = conditions.find(c => B.conditionKey(c) === condKey) ?? null;
+
+  useEffect(() => {
+    if (!condition) return;
+    setLoading(true); setError(null); setSelected(null);
+    (async () => {
+      try {
+        setData(await getRuns({
+          scenario: scenarioId,
+          breakdownRate: condition.breakdown_rate == null ? 'none' : String(condition.breakdown_rate),
+          flags: B.flagsParam(condition.flags),
+          limit: '200',
+        }));
+      } catch (e) {
+        setError(e.message);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [condKey, scenarioId]);
+
+  const cmp = data ? B.compareGroups(data.groups, data.runs) : null;
+  const onlyHeuristic = cmp && cmp.rows.every(r => B.isHeuristic(r.group.provider));
+  const shownRuns = data ? data.runs.filter(r => !selected || B.groupKey(r.provider, r.model) === selected) : [];
+  const f = B.fmt;
+
+  // stacked: model under the provider (the wide stats table); inline in the runs list.
+  const groupName = (g, stacked = false) => (
+    <>
+      <span className="bench-name">{B.isHeuristic(g.provider) ? 'Heuristic (AI off)' : g.provider}</span>
+      {!B.isHeuristic(g.provider) && (stacked
+        ? <span className="bench-model stacked">{g.model ?? 'model not recorded'}</span>
+        : <span className="bench-model"> · {g.model ?? 'model not recorded'}</span>)}
+    </>
+  );
+
+  return (
+    <div>
+      <p className="bench-intro">
+        Every ForgeFlow run recorded for a scenario, grouped by provider and model. Rows are compared inside one
+        condition (breakdown rate and feature-flag arm), and the Δ column pairs each run with the heuristic run on
+        the same seed, so only the decision maker differs. Click a row to list its runs.
+      </p>
+
+      <div className="row">
+        <div className="form-group">
+          <label>Scenario</label>
+          <select value={scenarioId} onChange={e => setScenarioId(e.target.value)} disabled={!scenarios.length}>
+            {!scenarios.length && <option>Loading…</option>}
+            {scenarios.map(s => <option key={s.id} value={s.id}>{s.name} ({s.runs} runs)</option>)}
+          </select>
+        </div>
+        <div className="form-group">
+          <label>Condition</label>
+          <select value={condKey} onChange={e => setCondKey(e.target.value)} disabled={!conditions.length}>
+            {!conditions.length && <option>—</option>}
+            {conditions.map(c => (
+              <option key={B.conditionKey(c)} value={B.conditionKey(c)}>
+                {B.conditionLabel(c)} — {c.n} runs · {c.providers.join(', ')}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {error && <div className="error-box">⚠ {error}</div>}
+      {loading && <p style={{ fontSize: 13, color: '#64748b' }}><span className="spinner" />Loading runs…</p>}
+
+      {cmp && !loading && (
+        <>
+          {onlyHeuristic && (
+            <div className="bench-banner">
+              Only the heuristic has runs in this condition so far. Provider rows appear here once AI runs with the
+              same seeds are recorded.
+            </div>
+          )}
+          {data.total > data.runs.length && (
+            <div className="bench-banner">
+              {data.total} runs match; pairing uses the newest {data.runs.length}.
+            </div>
+          )}
+
+          <div className="bench-table-wrap">
+            <table className="bench-table">
+              <thead>
+                <tr>
+                  <th>Provider · model</th>
+                  <th>Runs (seeds)</th>
+                  <th>Units (mean)</th>
+                  <th title="Mean of (run − heuristic run on the same seed), same condition">Δ units (paired)</th>
+                  <th>Plan done</th>
+                  <th>Cost / unit</th>
+                  <th title="Share of decisions the LLM made · share of bids it priced">LLM decides · prices</th>
+                  <th title="Fallbacks per LLM call">Fallbacks</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cmp.rows.map(({ key, group: g, paired, note }) => (
+                  <React.Fragment key={key}>
+                    <tr
+                      className={`clickable ${B.isHeuristic(g.provider) ? 'baseline' : ''} ${selected === key ? 'selected' : ''}`}
+                      onClick={() => setSelected(selected === key ? null : key)}
+                    >
+                      <td>{groupName(g, true)}</td>
+                      <td>{g.n} ({g.seeds})</td>
+                      <td>{f.num(g.units_mean)}</td>
+                      <td>
+                        {B.isHeuristic(g.provider) ? 'baseline' : paired ? (
+                          <>
+                            <span className={paired.meanDelta > 0 ? 'delta-up' : paired.meanDelta < 0 ? 'delta-down' : ''}>
+                              {f.signed(paired.meanDelta)}
+                            </span>
+                            <span className="delta-sub">
+                              {paired.seeds} seed{paired.seeds === 1 ? '' : 's'} · {f.signed(paired.min)}…{f.signed(paired.max)} · ▲{paired.better} ▼{paired.worse}
+                            </span>
+                          </>
+                        ) : '—'}
+                      </td>
+                      <td>
+                        {f.pct(g.plan_done_share)}
+                        {g.plan_done_cycle_mean != null && <span className="delta-sub">cycle {f.num(g.plan_done_cycle_mean, 0)}</span>}
+                      </td>
+                      <td>{f.usd(g.cost_per_unit)}</td>
+                      <td>{B.isHeuristic(g.provider) ? '—' : `${f.pct(g.llm_decision_share_mean)} · ${f.pct(g.llm_priced_bid_share_mean)}`}</td>
+                      <td>{g.fallback_rate == null ? '—' : f.pct(g.fallback_rate, 1)}</td>
+                    </tr>
+                    {note && <tr><td className="note" colSpan={8}>{note}</td></tr>}
+                  </React.Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="section-title">
+            {selected ? 'Runs of the selected row' : 'Runs'} · {shownRuns.length}{selected ? ` (click the row again for all)` : ''}
+          </div>
+          <div className="bench-table-wrap">
+            <table className="bench-table">
+              <thead>
+                <tr>
+                  <th>Provider · model</th>
+                  <th>Seed</th>
+                  <th>Units</th>
+                  <th>Plan done</th>
+                  <th>Cost</th>
+                  <th>LLM calls</th>
+                  <th>Fallbacks</th>
+                  <th>Source</th>
+                  <th>Replay</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shownRuns.slice(0, 50).map(r => {
+                  const replay = B.safeReplayUrl(r.replay_url);
+                  return (
+                    <tr key={r.run_id} title={`run ${r.run_id} · ${r.created_at}`}>
+                      <td>{groupName(r)}</td>
+                      <td>{r.seed ?? '—'}</td>
+                      <td>{r.units}</td>
+                      <td>{r.plan_done_cycle == null ? 'no' : `cycle ${r.plan_done_cycle}`}</td>
+                      <td>{f.usd(r.cost_usd)}</td>
+                      <td>{r.llm_calls}</td>
+                      <td>{r.fallbacks}</td>
+                      <td>{r.source}</td>
+                      <td>{replay ? <a href={replay} target="_blank" rel="noopener noreferrer">Watch ↗</a> : '—'}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {shownRuns.length > 50 && (
+            <p style={{ textAlign: 'center', fontSize: 13, color: '#94a3b8' }}>Showing the newest 50 of {shownRuns.length} runs.</p>
+          )}
+        </>
+      )}
+
+      {!scenarios.length && !error && (
+        <div className="empty"><div className="empty-icon">🏁</div><p>Loading benchmark runs…</p></div>
+      )}
+    </div>
+  );
+}
+
 // ── App ────────────────────────────────────────────────────────
+const TABS = [
+  { id: 'query',     label: '🔍  Query' },
+  { id: 'summary',   label: '📊  Scenario Summary' },
+  { id: 'recommend', label: '⚙️  Recommend' },
+  { id: 'benchmark', label: '🏁  Benchmark' },
+];
+
 function App() {
-  const [tab, setTab] = useState('query');
+  // #benchmark etc. opens that tab, so a tab can be linked to.
+  const fromHash = () => (TABS.some(t => `#${t.id}` === location.hash) ? location.hash.slice(1) : 'query');
+  const [tab, setTabState] = useState(fromHash);
+  const setTab = (id) => { setTabState(id); history.replaceState(null, '', `#${id}`); };
+  useEffect(() => {
+    const onHash = () => setTabState(fromHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
 
   return (
     <>
@@ -799,11 +1077,7 @@ function App() {
       </div>
       <div className="container">
         <div className="tabs">
-          {[
-            { id: 'query',   label: '🔍  Query' },
-            { id: 'summary', label: '📊  Scenario Summary' },
-            { id: 'recommend', label: '⚙️  Recommend' },
-          ].map(t => (
+          {TABS.map(t => (
             <button
               key={t.id}
               className={`tab ${tab === t.id ? 'active' : ''}`}
@@ -817,6 +1091,7 @@ function App() {
         {tab === 'query'     && <QueryTab />}
         {tab === 'summary'   && <SummaryTab />}
         {tab === 'recommend' && <RecommendTab />}
+        {tab === 'benchmark' && <BenchmarkTab />}
       </div>
     </>
   );

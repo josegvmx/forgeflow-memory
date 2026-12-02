@@ -14,6 +14,30 @@ import { Token } from './simEpisode.js';
 const ModelName = z.string().regex(/^[A-Za-z0-9_.:/@-]{1,100}$/, 'must be 1-100 letters, digits, or _ . : / @ -');
 const Seed = z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 
+const FLAG_PAIR = /^([A-Za-z0-9_.:-]{1,64})=([A-Za-z0-9_.:-]{1,100})$/;
+
+/**
+ * A run's flag arm, exactly: "default" (no FORGEFLOW_* flag set) or "K=V,K=V" (exactly these flags,
+ * values compared as text). Runs with other flag sets are a different arm, so they don't match.
+ */
+export const FlagsFilterSchema = z.string().max(1000).transform((s, ctx) => {
+  if (s === 'default') return {} as Record<string, string>;
+  const out: Record<string, string> = {};
+  for (const part of s.split(',')) {
+    const m = FLAG_PAIR.exec(part.trim());
+    if (!m || m[1]! in out || Object.keys(out).length >= 20) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'flags must be "default" or up to 20 KEY=value pairs joined by commas' });
+      return z.NEVER;
+    }
+    out[m[1]!] = m[2]!;
+  }
+  return out;
+});
+
+/** The inverse of FlagsFilterSchema: what to send to select a condition's flag arm. */
+export const flagsParam = (flags: Record<string, string>): string =>
+  Object.keys(flags).length === 0 ? 'default' : Object.keys(flags).sort().map(k => `${k}=${flags[k]}`).join(',');
+
 export const RunsQuerySchema = z.object({
   scenario: ScenarioIdSchema.optional(),
   provider: Token.optional(),
@@ -22,7 +46,10 @@ export const RunsQuerySchema = z.object({
   source: z.enum(['eval', 'app']).optional(),
   seedMin: Seed.optional(),
   seedMax: Seed.optional(),
-  breakdownRate: z.coerce.number().min(0).max(1).optional(),
+  /** A rate, or "none" for runs that didn't record one. */
+  breakdownRate: z.union([z.literal('none'), z.coerce.number().min(0).max(1)]).optional(),
+  /** Only runs of this flag arm: "default" or exact "K=V,K=V" (FlagsFilterSchema). */
+  flags: FlagsFilterSchema.optional(),
   /**
    * Fault-injected runs answer a different question than benchmark runs, so they are left out
    * unless asked for: none (default) | only | any.
@@ -63,6 +90,19 @@ export interface RunsGroup {
   sample_run_ids: string[];
 }
 
+/**
+ * One comparable condition among the matching runs: a breakdown rate and a flag arm. Groups mix
+ * conditions; a fair provider-vs-heuristic comparison stays inside one (the benchmark page).
+ */
+export interface RunsCondition {
+  breakdown_rate: number | null;
+  /** Flag values as text; {} = defaults. Send back as flagsParam(flags). */
+  flags: Record<string, string>;
+  n: number;
+  seeds: number;
+  providers: string[];
+}
+
 export interface RunsListRow {
   run_id: string;
   scenario_id: string;
@@ -73,6 +113,8 @@ export interface RunsListRow {
   seed: number | null;
   breakdown_rate: number | null;
   faults: string[];
+  /** FORGEFLOW_* flags set for the run, values as text; {} = defaults. */
+  flags: Record<string, string>;
   units: number;
   plan_done_cycle: number | null;
   cost_usd: number;
@@ -90,5 +132,7 @@ export interface RunsResult {
   /** Runs matching the filters (all of them, not just `runs`). */
   total: number;
   groups: RunsGroup[];
+  /** Distinct (breakdown rate, flag arm) among the matching runs, most runs first (up to 50). */
+  conditions: RunsCondition[];
   runs: RunsListRow[];
 }

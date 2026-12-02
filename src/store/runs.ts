@@ -1,6 +1,6 @@
 import db, { wrapDbError } from './client.js';
 import type { RunRow } from '../audit/runRow.js';
-import type { RunsQuery, RunsResult, RunsGroup, RunsListRow } from '../audit/runsQuery.js';
+import type { RunsQuery, RunsResult, RunsGroup, RunsListRow, RunsCondition } from '../audit/runsQuery.js';
 
 /**
  * Insert or replace benchmark rows (one per run_id), in one transaction.
@@ -55,6 +55,9 @@ export async function upsertRuns(rows: RunRow[]): Promise<{ inserted: number; up
   return { inserted, updated: rows.length - inserted };
 }
 
+/** A run's flags with every value as text, so "false" and false are the same arm. */
+const flagsText = () => db`(SELECT coalesce(jsonb_object_agg(key, value), '{}'::jsonb) FROM jsonb_each_text(flags))`;
+
 /** The query's filters as one WHERE clause; every value is a bound parameter. */
 function runsWhere(q: RunsQuery) {
   return db`
@@ -65,7 +68,8 @@ function runsWhere(q: RunsQuery) {
       ${q.source !== undefined ? db`AND source = ${q.source}` : db``}
       ${q.seedMin !== undefined ? db`AND seed >= ${q.seedMin}` : db``}
       ${q.seedMax !== undefined ? db`AND seed <= ${q.seedMax}` : db``}
-      ${q.breakdownRate !== undefined ? db`AND breakdown_rate = ${q.breakdownRate}` : db``}
+      ${q.breakdownRate === 'none' ? db`AND breakdown_rate IS NULL` : q.breakdownRate !== undefined ? db`AND breakdown_rate = ${q.breakdownRate}` : db``}
+      ${q.flags !== undefined ? db`AND ${flagsText()} = ${db.json(q.flags)}` : db``}
       ${q.faults === 'none' ? db`AND faults = '[]'::jsonb` : q.faults === 'only' ? db`AND faults <> '[]'::jsonb` : db``}
   `;
 }
@@ -78,7 +82,7 @@ function runsWhere(q: RunsQuery) {
 export async function queryRuns(q: RunsQuery): Promise<RunsResult> {
   try {
     const where = runsWhere(q);
-    const [groups, runs, [count]] = await Promise.all([
+    const [groups, conditions, runs, [count]] = await Promise.all([
       db<RunsGroup[]>`
         SELECT
           scenario_id, max(scenario_name) AS scenario_name, provider, model,
@@ -100,11 +104,19 @@ export async function queryRuns(q: RunsQuery): Promise<RunsResult> {
         GROUP BY scenario_id, provider, model
         ORDER BY scenario_id, (provider = 'heuristic') DESC, provider, model NULLS FIRST
       `,
+      db<RunsCondition[]>`
+        SELECT breakdown_rate, flags_text AS flags, count(*)::int AS n, count(DISTINCT seed)::int AS seeds,
+               array_agg(DISTINCT provider ORDER BY provider) AS providers
+        FROM (SELECT breakdown_rate, seed, provider, ${flagsText()} AS flags_text FROM runs ${where}) r
+        GROUP BY breakdown_rate, flags_text
+        ORDER BY count(*) DESC, breakdown_rate NULLS LAST, flags_text::text
+        LIMIT 50
+      `,
       q.limit > 0
         ? db<RunsListRow[]>`
             SELECT
               run_id::text AS run_id, scenario_id, scenario_name, source, provider, model,
-              seed::float8 AS seed, breakdown_rate, faults, units, plan_done_cycle, cost_usd, llm_calls,
+              seed::float8 AS seed, breakdown_rate, faults, ${flagsText()} AS flags, units, plan_done_cycle, cost_usd, llm_calls,
               llm_decision_share, llm_priced_bid_share, fallbacks, truncated, replay_url,
               to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at
             FROM runs ${where}
@@ -114,7 +126,7 @@ export async function queryRuns(q: RunsQuery): Promise<RunsResult> {
         : Promise.resolve([] as RunsListRow[]),
       db<{ total: number }[]>`SELECT count(*)::int AS total FROM runs ${where}`,
     ]);
-    return { filters: q, total: count?.total ?? 0, groups: [...groups], runs: [...runs] };
+    return { filters: q, total: count?.total ?? 0, groups: [...groups], conditions: [...conditions], runs: [...runs] };
   } catch (err) {
     wrapDbError(err);
   }
