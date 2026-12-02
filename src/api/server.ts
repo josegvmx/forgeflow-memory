@@ -9,8 +9,9 @@ import queryRoute from './routes/query.js';
 import auditRoute from './routes/audit.js';
 import runsRoute from './routes/runs.js';
 import { ValidationError, UpstreamError } from './errors.js';
-import { rateLimit } from './rateLimit.js';
-import { requireAdminToken, concurrencyLimit, guardAllButRunsRead } from './security.js';
+import { rateLimit, createBudget } from './rateLimit.js';
+import { requireAdminToken, requireMcpToken, concurrencyLimit, guardAllButRunsRead } from './security.js';
+import { mcpHandler } from '../mcp/server.js';
 import { bodyLimit } from 'hono/body-limit';
 import { secureHeaders } from 'hono/secure-headers';
 import { hasCachedRecommendation } from '../store/recommendationCache.js';
@@ -92,6 +93,14 @@ app.get('/runs', runsReadLimit);
 app.get('/scenarios/:scenarioId/machines', runsReadLimit); // same cheap-read budget
 app.use('/runs/*', guardAllButRunsRead(admin, adminBody));
 app.on('POST', ['/events', '/audit'], admin, adminBody); // POST /scenarios: 410 Gone (R14), no guard needed
+
+// /mcp: the MCP server (Claude Desktop through mcp-remote). Every request needs MCP_TOKEN (a token of
+// its own; disabled when unset). Cheap traffic (initialize, tools/list, search_events, query_runs) has a
+// request budget; tools that reach the LLM also spend from MCP_LLM_DAILY_LIMIT (default 100/day).
+const mcpRequestLimit = rateLimit({ perIpLimit: 300, globalDailyLimit: 5_000 });
+const mcpConcurrency = concurrencyLimit(Number(process.env.MAX_CONCURRENT_MCP ?? 2));
+const mcpLlmBudget = createBudget(Number(process.env.MCP_LLM_DAILY_LIMIT ?? 100));
+app.all('/mcp', requireMcpToken(), smallBody, mcpRequestLimit, mcpConcurrency, mcpHandler({ llmBudget: mcpLlmBudget }));
 
 // Routes
 app.route('/ingest', ingestRoute);

@@ -67,6 +67,9 @@ forgeflow-memory/
 │   │   ├── recommendAgent.ts           # agentic /recommend: tool loop, citation check, abstention
 │   │   ├── tools.ts                    # search_events, query_runs (validated inputs, pinned scenario)
 │   │   └── citations.ts                # [event:<id>] / [run:<id>] parsing and checking
+│   ├── mcp/
+│   │   ├── server.ts                   # MCP server at /mcp (Streamable HTTP, stateless)
+│   │   └── tools.ts                    # search_events, recommend, compare_modes, scenario_summary, query_runs
 │   ├── retrieval/
 │   │   ├── query.ts                    # structured or vector search (+ synthesis for /query)
 │   │   └── synthesize.ts               # Anthropic or Ollama synthesis over retrieved events (retried)
@@ -163,6 +166,11 @@ SYNTHESIS_PROVIDER=anthropic
 ANTHROPIC_API_KEY=
 # Model for the agentic /recommend (tool use); default claude-haiku-5-5
 RECOMMEND_MODEL=
+
+# MCP server at /mcp: its own token (min 16 chars, not ADMIN_TOKEN); unset = /mcp disabled
+MCP_TOKEN=
+# LLM calls MCP tools may make per day (default 100)
+MCP_LLM_DAILY_LIMIT=
 
 # Ollama settings (only needed if SYNTHESIS_PROVIDER=ollama)
 OLLAMA_BASE_URL=http://localhost:11434
@@ -314,6 +322,40 @@ recommendation. Cached answers are stored with their format (`recommendations.fo
 the agentic version (`synthesis`) are misses, so they're neither served nor exempt from the rate limit, and
 the next answer replaces them. With `SYNTHESIS_PROVIDER=ollama`, `/recommend` keeps the earlier one-retrieval
 synthesis (no citations).
+
+### MCP server
+
+`/mcp` serves the memory to MCP clients (Claude Desktop, other agents) over Streamable HTTP. It is stateless
+(POST only; `GET`/`DELETE` answer `405`) and every request needs `Authorization: Bearer $MCP_TOKEN`, a token
+of its own. Without `MCP_TOKEN` (or with one shorter than 16 characters, or equal to `ADMIN_TOKEN`) `/mcp`
+answers `403`. All tools are read-only:
+
+| Tool | What it returns | LLM |
+|---|---|---|
+| `search_events` | events for a question, optionally within a scenario / node / event types; ids to cite as `[event:<id>]` | no |
+| `query_runs` | `GET /runs` over MCP: benchmark groups per (scenario, provider, model) and recent runs with replay links; cite `[run:<id>]` | no |
+| `recommend` | the agentic `/recommend` answer for a machine failure, with the citations the server checked (or an abstention) | on a cache miss |
+| `compare_modes` | a heuristic-vs-AI comparison for one scenario, synthesized from its events | yes |
+| `scenario_summary` | a scenario's machines, recent failures / adjustments / recoveries and the mode comparison | yes |
+
+Stored event text is sanitized before it reaches the client and `fault.*` labels are never shown. The
+server's instructions ask the client to cite ids from tool results.
+
+**Claude Desktop** (through [`mcp-remote`](https://www.npmjs.com/package/mcp-remote)), in
+`claude_desktop_config.json`:
+```json
+{
+  "mcpServers": {
+    "forgeflow-memory": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://forgeflow-memory-production.up.railway.app/mcp",
+               "--header", "Authorization:${AUTH_HEADER}"],
+      "env": { "AUTH_HEADER": "Bearer <MCP_TOKEN>" }
+    }
+  }
+}
+```
+The header value goes through `env` because some clients split arguments on spaces.
 
 ---
 
@@ -471,6 +513,10 @@ The live demo is public, so the API treats every visitor as untrusted.
 | Concurrent LLM calls | same | 4 in flight (`MAX_CONCURRENT_LLM`), then `503` |
 | Request body size | public endpoints / admin endpoints | 16 KB / 5 MB |
 | Per-IP / global rate limit | `GET /runs` (DB read, no LLM; own budget) | 120 / hour, 20,000 / day |
+| Token | `/mcp` (every request) | `MCP_TOKEN`; disabled when unset |
+| Per-IP / global rate limit | `/mcp` requests (own budget) | 300 / hour, 5,000 / day |
+| LLM budget | MCP tools that reach the LLM (`recommend` on a cache miss, `compare_modes`, `scenario_summary`) | 100 calls / day (`MCP_LLM_DAILY_LIMIT`) |
+| Concurrent MCP requests | `/mcp` | 2 in flight (`MAX_CONCURRENT_MCP`), then `503` |
 | Input validation | `/query`, `/recommend` | question ≤ 500 chars, `topK` ≤ 15, IDs `[A-Za-z0-9_.:-]{1,64}` |
 
 Cached `/recommend` answers don't count against the LLM budget. Requests blocked by the per-IP limit don't consume the global budget, so one client can't lock everyone out. Client IPs come from the proxy-appended (right-most) `X-Forwarded-For` entry, so rotating that header doesn't bypass the limit (`TRUST_PROXY_HOPS` if more proxies sit in front). Limiter memory is bounded. Error responses don't expose internal details.

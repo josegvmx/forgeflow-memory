@@ -93,3 +93,24 @@ export function guardAllButRunsRead(...guards: Middleware[]): Middleware {
     await step();
   };
 }
+
+/**
+ * Require `Authorization: Bearer <MCP_TOKEN>` for the MCP server (/mcp). A token of its own, so the
+ * read-only MCP client (Claude Desktop) never holds the write token. /mcp is disabled (403) when
+ * MCP_TOKEN is unset, shorter than 16 characters, or the same as ADMIN_TOKEN.
+ */
+export function requireMcpToken() {
+  return async (c: Context, next: Next) => {
+    const expected = process.env.MCP_TOKEN;
+    if (!expected || expected.length < 16 || expected === process.env.ADMIN_TOKEN) {
+      return c.json({ error: 'The MCP server is disabled on this deployment.' }, 403);
+    }
+    const auth = c.req.header('authorization');
+    const given = auth?.startsWith('Bearer ') ? auth.slice(7) : undefined;
+    if (!given || !timingSafeEqual(sha256(given), sha256(expected))) {
+      c.header('WWW-Authenticate', 'Bearer');
+      return c.json({ error: 'Unauthorized' }, 401);
+    }
+    await next();
+  };
+}

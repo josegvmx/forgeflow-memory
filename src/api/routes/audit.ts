@@ -5,8 +5,9 @@ import { ingestAuditEvent } from '../../audit/events.js';
 import { SimEpisodeSchema, simEpisodeToReasoningEvent, looksLikeSimEpisode } from '../../audit/simEpisode.js';
 import { ingestEvent } from '../../ingest/pipeline.js';
 import { auditFailureResponse } from '../../audit/audit.js';
-import { getFailureRecommendation, compareModesForScenario } from '../../audit/recommend.js';
-import { queryMemory, QUERY_STRATEGIES, type QueryStrategy } from '../../retrieval/query.js';
+import { getFailureRecommendation } from '../../audit/recommend.js';
+import { getScenarioSummary } from '../../audit/summary.js';
+import { QUERY_STRATEGIES, type QueryStrategy } from '../../retrieval/query.js';
 import { listScenarioMachines } from '../../store/machines.js';
 
 const auditRoute = new Hono();
@@ -179,22 +180,7 @@ auditRoute.get('/scenarios/:scenarioId/summary', async (c) => {
   const strategy = strategyParam as QueryStrategy | undefined;
 
   try {
-    const [failures, adjustments, recoveries] = await Promise.all([
-      queryMemory({ context: 'machine failures', scenarioId, topK: 50, eventTypeFilter: ['machine_failure'], strategy }),
-      queryMemory({ context: 'routing adjustments', scenarioId, topK: 50, eventTypeFilter: ['routing_adjustment'], strategy }),
-      queryMemory({ context: 'recovery outcomes', scenarioId, topK: 50, eventTypeFilter: ['recovery'], strategy }),
-    ]);
-
-    const modeComparison = await compareModesForScenario(scenarioId, strategy);
-
-    return c.json({
-      scenarioId,
-      failures: failures.events,
-      adjustments: adjustments.events,
-      recoveries: recoveries.events,
-      modeComparison,
-      strategy: failures.strategy,
-    });
+    return c.json(await getScenarioSummary(scenarioId, strategy));
   } catch (err) {
     console.error('[summary] failed:', err);
     return c.json({ error: 'Summary failed. Please try again later.' }, 500);
