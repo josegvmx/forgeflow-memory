@@ -132,6 +132,12 @@ CREATE TABLE IF NOT EXISTS recommendations (
 CREATE INDEX IF NOT EXISTS recommendations_lookup_idx
   ON recommendations (scenario_id, machine_id, failure_type, mode);
 
+-- R14 phase 4: how the cached answer was made. 'synthesis' (one retrieval + one LLM summary, no
+-- citations) or 'agentic-v1' (tool use, [event:<id>] / [run:<id>] citations checked by the server).
+-- Reads ask for the current format, so an older answer is a miss (and doesn't skip the rate limit);
+-- the next answer for the key overwrites it.
+ALTER TABLE recommendations ADD COLUMN IF NOT EXISTS format TEXT NOT NULL DEFAULT 'synthesis';
+
 -- ============================================================
 -- De-duplication (idempotent — safe on every startup)
 --

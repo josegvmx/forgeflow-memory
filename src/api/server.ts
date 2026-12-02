@@ -14,6 +14,7 @@ import { requireAdminToken, concurrencyLimit, guardAllButRunsRead } from './secu
 import { bodyLimit } from 'hono/body-limit';
 import { secureHeaders } from 'hono/secure-headers';
 import { hasCachedRecommendation } from '../store/recommendationCache.js';
+import { recommendationFormat } from '../audit/recommend.js';
 import type { Context } from 'hono';
 
 const app = new Hono();
@@ -62,6 +63,7 @@ async function isCachedRecommendation(c: Context): Promise<boolean> {
       machineId:   String(f.metadata.machineId),
       failureType: String(f.metadata.failureType),
       mode:        f.mode,
+      format:      recommendationFormat(),
     });
   } catch {
     return false;

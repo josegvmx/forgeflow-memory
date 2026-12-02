@@ -1,0 +1,163 @@
+import { z } from 'zod';
+import type { Tool, ToolResultBlockParam } from '@anthropic-ai/sdk/resources/messages';
+import { searchEvents } from '../retrieval/query.js';
+import { queryRuns } from '../store/runs.js';
+import { RunsQuerySchema } from '../audit/runsQuery.js';
+import { ScenarioIdSchema } from '../audit/scenarioId.js';
+import { Token } from '../audit/simEpisode.js';
+import { EVENT_TYPES } from '../types.js';
+import { sanitizeUntrusted } from '../prompts/synthesize.js';
+import type { EvidenceSet } from './citations.js';
+
+// ============================================================
+// Tools for the agentic /recommend (R14 phase 4, step 3)
+//
+// The model's tool inputs are untrusted: each is validated (zod, strict) before it reaches the
+// store, the scenario is pinned when the request asks for it, and result sizes are capped. Every id
+// a tool returns goes into the request's EvidenceSet — the only ids an answer may cite.
+// ============================================================
+
+export interface ToolContext {
+  /** The failure's scenario: the default for both tools. */
+  scenarioId: string;
+  /** When true, a tool call naming another scenario is refused. */
+  scopeToScenario: boolean;
+  evidence: EvidenceSet;
+}
+
+export const MAX_EVENTS = 10;
+export const MAX_RUNS = 10;
+const MAX_SAMPLE_RUN_IDS = 10;
+const MAX_CONTENT_CHARS = 400;
+
+export const TOOLS: Tool[] = [
+  {
+    name: 'search_events',
+    description: 'Search past simulation events (machine failures, routing adjustments, recoveries, disruptions, decisions). ' +
+      'Defaults to the failure\'s scenario. Name machine ids, operations and cycles in the question: they narrow the search. ' +
+      'Returns events with ids to cite as [event:<id>].',
+    input_schema: {
+      type: 'object',
+      properties: {
+        question: { type: 'string', description: 'What to look for, in words (max 300 characters). Example: "past breakdowns of M2_WELD and where its work was rerouted".' },
+        nodeId: { type: 'string', description: 'Only events of this node (a machine id such as M2_WELD).' },
+        eventTypes: { type: 'array', items: { type: 'string', enum: [...EVENT_TYPES] }, description: 'Only these kinds of event.' },
+        scenarioId: { type: 'string', description: 'Another scenario to search (16 hex characters). Omit for the failure\'s scenario.' },
+        topK: { type: 'integer', minimum: 1, maximum: MAX_EVENTS, description: `How many events (default 5, max ${MAX_EVENTS}).` },
+      },
+      required: ['question'],
+    },
+  },
+  {
+    name: 'query_runs',
+    description: 'Benchmark results per provider and model against the heuristic baseline, for the failure\'s scenario unless another is named. ' +
+      'Returns groups (n, seeds, mean units, plan-done cycle and share, cost per unit, LLM decision share, fallback and truncation rates, sample_run_ids) ' +
+      'and recent runs. Cite runs as [run:<id>]; cite a group by its sample_run_ids.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        provider: { type: 'string', description: 'Only this provider ("heuristic" for AI-off runs).' },
+        model: { type: 'string', description: 'Only this model ("none" for runs without one).' },
+        source: { type: 'string', enum: ['eval', 'app'] },
+        seedMin: { type: 'integer', minimum: 0 },
+        seedMax: { type: 'integer', minimum: 0 },
+        breakdownRate: { type: 'number', minimum: 0, maximum: 1 },
+        faults: { type: 'string', enum: ['none', 'only', 'any'], description: 'Fault-injected runs: left out by default.' },
+        scenario: { type: 'string', description: 'Another scenario (16 hex characters). Omit for the failure\'s scenario.' },
+        limit: { type: 'integer', minimum: 0, maximum: MAX_RUNS, description: `Recent runs to list (default ${MAX_RUNS}).` },
+      },
+    },
+  },
+];
+
+const SearchInput = z.object({
+  question: z.string().trim().min(1).max(300),
+  nodeId: Token.optional(),
+  eventTypes: z.array(z.enum(EVENT_TYPES)).min(1).max(EVENT_TYPES.length).optional(),
+  scenarioId: ScenarioIdSchema.optional(),
+  topK: z.number().int().min(1).max(MAX_EVENTS).default(5),
+}).strict();
+
+const oneLine = (s: string, max: number) => sanitizeUntrusted(s.replace(/\s+/g, ' '), max);
+
+/** A tool's answer to the model. Errors are short and carry no internals. */
+const result = (toolUseId: string, payload: unknown, isError = false): ToolResultBlockParam => ({
+  type: 'tool_result',
+  tool_use_id: toolUseId,
+  content: typeof payload === 'string' ? payload : JSON.stringify(payload),
+  ...(isError ? { is_error: true } : {}),
+});
+
+const issuesText = (e: z.ZodError) =>
+  `Invalid input: ${e.issues.slice(0, 5).map(i => `${i.path.join('.') || '(input)'}: ${i.message}`).join('; ')}`;
+
+function pinScenario(asked: string | undefined, ctx: ToolContext): string | { error: string } {
+  if (asked === undefined || asked === ctx.scenarioId) return ctx.scenarioId;
+  if (ctx.scopeToScenario) return { error: `This request is limited to scenario ${ctx.scenarioId}.` };
+  return asked;
+}
+
+async function runSearchEvents(id: string, raw: unknown, ctx: ToolContext): Promise<ToolResultBlockParam> {
+  const parsed = SearchInput.safeParse(raw);
+  if (!parsed.success) return result(id, issuesText(parsed.error), true);
+  const q = parsed.data;
+  const scenarioId = pinScenario(q.scenarioId, ctx);
+  if (typeof scenarioId !== 'string') return result(id, scenarioId.error, true);
+
+  const { events, strategy } = await searchEvents({
+    context: q.question,
+    topK: q.topK,
+    scenarioId,
+    ...(q.nodeId ? { nodeId: q.nodeId } : {}),
+    ...(q.eventTypes ? { eventTypeFilter: q.eventTypes } : {}),
+  });
+  const items = events.filter(e => e.id).map(e => {
+    const content = oneLine(e.content, MAX_CONTENT_CHARS);
+    ctx.evidence.add('event', e.id!, `node=${e.nodeId} cycle=${e.cycle} type=${e.eventType} mode=${e.mode}: ${content}`);
+    return { id: e.id, node: e.nodeId, cycle: e.cycle, type: e.eventType, mode: e.mode, ...(e.runId ? { runId: e.runId } : {}), content };
+  });
+  return result(id, { scenarioId, strategy, count: items.length, events: items });
+}
+
+async function runQueryRuns(id: string, raw: unknown, ctx: ToolContext): Promise<ToolResultBlockParam> {
+  const input = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const scenario = pinScenario(typeof input.scenario === 'string' ? input.scenario : undefined, ctx);
+  if (typeof scenario !== 'string') return result(id, scenario.error, true);
+  const parsed = RunsQuerySchema.safeParse({ limit: MAX_RUNS, ...input, scenario });
+  if (!parsed.success) return result(id, issuesText(parsed.error), true);
+  const q = { ...parsed.data, limit: Math.min(parsed.data.limit, MAX_RUNS) };
+
+  const r = await queryRuns(q);
+  const runs = r.runs.map(run => {
+    const row = {
+      id: run.run_id, provider: run.provider, model: run.model, source: run.source, seed: run.seed,
+      breakdown_rate: run.breakdown_rate, units: run.units, plan_done_cycle: run.plan_done_cycle,
+      cost_usd: run.cost_usd, llm_calls: run.llm_calls, llm_decision_share: run.llm_decision_share,
+      fallbacks: run.fallbacks, truncated: run.truncated,
+    };
+    ctx.evidence.add('run', run.run_id, 'run ' + JSON.stringify(row));
+    return row;
+  });
+  const groups = r.groups.map(g => {
+    const { sample_run_ids, scenario_name, ...stats } = g;
+    const sample = sample_run_ids.slice(0, MAX_SAMPLE_RUN_IDS);
+    const summary = 'group ' + JSON.stringify({ ...stats, scenario_name: oneLine(scenario_name, 200) });
+    for (const runId of sample) ctx.evidence.add('run', runId, summary);
+    return { ...stats, scenario_name: oneLine(scenario_name, 200), sample_run_ids: sample };
+  });
+  return result(id, { filters: q, total: r.total, groups, runs });
+}
+
+/** Run one tool call. Store failures become a short tool error (logged here, not shown). */
+export async function runTool(name: string, toolUseId: string, input: unknown, ctx: ToolContext): Promise<ToolResultBlockParam> {
+  try {
+    switch (name) {
+      case 'search_events': return await runSearchEvents(toolUseId, input, ctx);
+      case 'query_runs': return await runQueryRuns(toolUseId, input, ctx);
+      default: return result(toolUseId, `Unknown tool: ${oneLine(name, 40)}`, true);
+    }
+  } catch (err) {
+    console.error(`[recommend] tool ${name} failed:`, err);
+    return result(toolUseId, 'The tool failed. Try again with other input, or answer from what you have.', true);
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "_comment": "Citation eval gates for the agentic /recommend (R14 phase 4, step 3). PROVISIONAL: set before any measured run. After the first run on Railway (npm run eval:recommend), set each minimum to the measured value minus a margin and note it, as in retrieval-gates.json. citationValidity stays 1.0: the server refuses any answer citing an id no tool returned.",
+  "gates": {
+    "minCases": 4,
+    "answerRate": 0.6,
+    "citationValidity": 1.0,
+    "meanFaithfulness": 0.8,
+    "minFaithfulness": 0.5,
+    "unknownMachineAbstains": true
+  }
+}

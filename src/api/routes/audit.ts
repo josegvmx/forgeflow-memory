@@ -138,8 +138,8 @@ auditRoute.post('/audit', async (c) => {
 
 // ──────────────────────────────────────────────
 // POST /recommend
-// Body: { failure: MachineFailureEvent, scopeToScenario?: boolean }
-// Returns: { recommendation: string }
+// Body: { failure: MachineFailureEvent, scopeToScenario?: boolean, skipCache?: boolean }
+// Returns: { recommendation, fromCache, abstained?, citations? } (abstained / citations: agentic answers)
 // ──────────────────────────────────────────────
 auditRoute.post('/recommend', async (c) => {
   const raw = await c.req.json().catch(() => null);

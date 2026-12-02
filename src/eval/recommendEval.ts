@@ -1,0 +1,98 @@
+import type { Citation } from '../agent/citations.js';
+
+// ============================================================
+// Citation eval for the agentic /recommend (R14 phase 4, step 3) — the scoring, kept pure.
+// Runner: tests/evals/recommend.eval.ts (needs a store with the sim export, an embedding key and
+// an Anthropic key). Gates: tests/evals/fixtures/recommend-gates.json.
+//
+// Per case the judge sees only what the answer CITES (each item labelled with its citation), so a
+// claim backed by an uncited event counts against the answer: citations have to point at the
+// evidence, not just exist.
+// ============================================================
+
+export interface RecommendCaseResult {
+  label: string;
+  /** true for a machine absent from the store: the answer should abstain. */
+  expectAbstain: boolean;
+  abstained: boolean;
+  abstainReason?: string;
+  answer: string;
+  citations: Citation[];
+  /** Citations whose id the tools never returned (the server should make this always empty). */
+  unknownCitations: Citation[];
+  /** Judge score 0–1 over the cited evidence; null when abstained (not judged). */
+  faithfulness: number | null;
+  violations: string[];
+  toolCalls: number;
+  llmCalls: number;
+  tokens: { input: number; output: number };
+}
+
+export interface RecommendSummary {
+  cases: number;
+  realCases: number;
+  answered: number;
+  /** Answered ÷ real cases (cases that expect an answer). */
+  answerRate: number;
+  /** Share of answered cases whose every citation came from a tool result. */
+  citationValidity: number;
+  meanCitations: number;
+  meanFaithfulness: number | null;
+  minFaithfulness: number | null;
+  /** Every case that expects an abstention abstained. */
+  unknownMachineAbstains: boolean;
+  meanToolCalls: number;
+  tokens: { input: number; output: number };
+}
+
+export interface RecommendGates {
+  minCases: number;
+  answerRate: number;
+  citationValidity: number;
+  meanFaithfulness: number;
+  minFaithfulness: number;
+  unknownMachineAbstains: boolean;
+}
+
+/** The judge's source block: the cited items only, each under its citation. */
+export function citedEvidenceContext(citations: Citation[], evidence: Record<string, string>): string {
+  return citations
+    .map(c => `[${c.kind}:${c.id}]\n${evidence[`${c.kind}:${c.id}`] ?? '(not returned by any tool)'}`)
+    .join('\n---\n');
+}
+
+const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+
+export function summarizeRecommendEval(results: RecommendCaseResult[]): RecommendSummary {
+  const real = results.filter(r => !r.expectAbstain);
+  const answered = real.filter(r => !r.abstained);
+  const scores = answered.flatMap(r => (r.faithfulness === null ? [] : [r.faithfulness]));
+  return {
+    cases: results.length,
+    realCases: real.length,
+    answered: answered.length,
+    answerRate: real.length ? answered.length / real.length : 0,
+    citationValidity: answered.length ? answered.filter(r => r.citations.length > 0 && r.unknownCitations.length === 0).length / answered.length : 0,
+    meanCitations: mean(answered.map(r => r.citations.length)) ?? 0,
+    meanFaithfulness: mean(scores),
+    minFaithfulness: scores.length ? Math.min(...scores) : null,
+    unknownMachineAbstains: results.filter(r => r.expectAbstain).every(r => r.abstained),
+    meanToolCalls: mean(results.map(r => r.toolCalls)) ?? 0,
+    tokens: results.reduce((t, r) => ({ input: t.input + r.tokens.input, output: t.output + r.tokens.output }), { input: 0, output: 0 }),
+  };
+}
+
+/** Failed gates, as readable lines (empty = pass). */
+export function checkRecommendGates(s: RecommendSummary, g: RecommendGates): string[] {
+  const fails: string[] = [];
+  const atLeast = (name: string, v: number | null, min: number) => {
+    if (v === null || v < min) fails.push(`${name} ${v === null ? 'n/a' : v.toFixed(2)} < ${min}`);
+  };
+  if (s.realCases < g.minCases) fails.push(`only ${s.realCases} cases < ${g.minCases}`);
+  atLeast('answerRate', s.answerRate, g.answerRate);
+  atLeast('citationValidity', s.citationValidity, g.citationValidity);
+  atLeast('meanFaithfulness', s.meanFaithfulness, g.meanFaithfulness);
+  atLeast('minFaithfulness', s.minFaithfulness, g.minFaithfulness);
+  if (g.unknownMachineAbstains && !s.unknownMachineAbstains) fails.push('an unknown machine got an answer instead of an abstention');
+  return fails;
+}

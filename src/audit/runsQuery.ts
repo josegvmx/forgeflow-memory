@@ -59,6 +59,8 @@ export interface RunsGroup {
   /** Over runs that recorded truncation (truncated_recorded of n); null when none did or no calls. */
   truncated_rate: number | null;
   truncated_recorded: number;
+  /** Up to 20 of the group's run ids, newest first: what an aggregate is cited by ([run:<id>]). */
+  sample_run_ids: string[];
 }
 
 export interface RunsListRow {

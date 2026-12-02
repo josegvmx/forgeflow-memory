@@ -5,14 +5,37 @@ import {
   type CacheKey,
 } from '../store/recommendationCache.js';
 import type { MachineFailureEvent } from './events.js';
+import { runRecommendAgent, type AgentResult, type MessagesClient } from '../agent/recommendAgent.js';
+import { extractCitations, type Citation } from '../agent/citations.js';
 
 // ============================================================
 // Recommendation System
-// Given a current machine failure, queries past similar failures
-// and returns a synthesized routing recommendation.
-// Cache layer: same (scenarioId, machineId, failureType, mode)
-// returns immediately without re-embedding or calling the LLM.
+// Given a current machine failure, looks at past similar failures and recommends a response.
+//
+//   anthropic (default)  agentic (R14 phase 4, step 3): the model searches with tools and cites
+//                        [event:<id>] / [run:<id>]; the server checks every citation and abstains
+//                        when the evidence is missing (src/agent/recommendAgent.ts).
+//   ollama               one retrieval + one synthesis, no citations (the earlier behaviour).
+//
+// Cache layer: same (scenarioId, machineId, failureType, mode) in the same format returns
+// immediately without re-embedding or calling the LLM. Abstentions are not cached.
 // ============================================================
+
+/** How answers are made now: the cache only serves answers in this format (schema.sql). */
+export function recommendationFormat(): 'synthesis' | 'agentic-v1' {
+  return (process.env.SYNTHESIS_PROVIDER ?? 'anthropic') === 'ollama' ? 'synthesis' : 'agentic-v1';
+}
+
+export interface RecommendationResult {
+  recommendation: string;
+  fromCache: boolean;
+  /** Agentic only: true when the server declined for lack of (checkable) evidence. */
+  abstained?: boolean;
+  /** Agentic only: the evidence the answer cites, each checked against what the tools returned. */
+  citations?: Citation[];
+  /** Agentic, with options.debug only (the citation eval): never sent by the route. */
+  debug?: Pick<AgentResult, 'abstainReason' | 'toolCalls' | 'usage' | 'modelText'> & { evidence: Record<string, string> };
+}
 
 /**
  * Look up past failures similar to the current one and return
@@ -23,21 +46,50 @@ import type { MachineFailureEvent } from './events.js';
  */
 export async function getFailureRecommendation(
   failure: MachineFailureEvent,
-  options?: { scopeToScenario?: boolean; skipCache?: boolean }
-): Promise<{ recommendation: string; fromCache: boolean }> {
+  options?: { scopeToScenario?: boolean; skipCache?: boolean; debug?: boolean; client?: MessagesClient }
+): Promise<RecommendationResult> {
+  const format = recommendationFormat();
   const cacheKey: CacheKey = {
     scenarioId:  failure.scenarioId,
     machineId:   failure.metadata.machineId,
     failureType: failure.metadata.failureType,
     mode:        failure.mode,
+    format,
   };
 
   // Cache lookup (skip if caller explicitly bypasses)
   if (!options?.skipCache) {
     const cached = await getCachedRecommendation(cacheKey);
     if (cached) {
-      return { recommendation: cached, fromCache: true };
+      return format === 'agentic-v1'
+        ? { recommendation: cached, fromCache: true, abstained: false, citations: extractCitations(cached) }
+        : { recommendation: cached, fromCache: true };
     }
+  }
+
+  if (format === 'agentic-v1') {
+    const r = await runRecommendAgent(failure, {
+      scopeToScenario: options?.scopeToScenario ?? false,
+      ...(options?.client ? { client: options.client } : {}),
+    });
+    console.log(`[recommend] ${r.abstained ? `abstained (${r.abstainReason})` : `answered, ${r.citations.length} citations`}; ` +
+      `${r.toolCalls.length} tool calls, ${r.usage.calls} LLM calls, ${r.usage.input_tokens}+${r.usage.output_tokens} tokens`);
+    if (!r.abstained) await setCachedRecommendation(cacheKey, r.answer);
+    return {
+      recommendation: r.answer,
+      fromCache: false,
+      abstained: r.abstained,
+      citations: r.citations,
+      ...(options?.debug ? {
+        debug: {
+          ...(r.abstainReason ? { abstainReason: r.abstainReason } : {}),
+          toolCalls: r.toolCalls,
+          usage: r.usage,
+          ...(r.modelText !== undefined ? { modelText: r.modelText } : {}),
+          evidence: Object.fromEntries(r.evidence.text),
+        },
+      } : {}),
+    };
   }
 
   // Cache miss — run full RAG pipeline

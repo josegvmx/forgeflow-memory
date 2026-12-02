@@ -94,7 +94,8 @@ export async function queryRuns(q: RunsQuery): Promise<RunsResult> {
           avg(llm_priced_bid_share)::float8 AS llm_priced_bid_share_mean,
           (sum(fallbacks)::float8 / nullif(sum(llm_calls), 0)) AS fallback_rate,
           (sum(truncated)::float8 / nullif(sum(llm_calls) FILTER (WHERE truncated IS NOT NULL), 0)) AS truncated_rate,
-          count(truncated)::int AS truncated_recorded
+          count(truncated)::int AS truncated_recorded,
+          (array_agg(run_id::text ORDER BY created_at DESC, run_id))[1:20] AS sample_run_ids
         FROM runs ${where}
         GROUP BY scenario_id, provider, model
         ORDER BY scenario_id, (provider = 'heuristic') DESC, provider, model NULLS FIRST
