@@ -1,11 +1,19 @@
 {
-  "_comment": "Citation eval gates for the agentic /recommend (R14 phase 4, step 3). PROVISIONAL: set before any measured run. After the first run on Railway (npm run eval:recommend), set each minimum to the measured value minus a margin and note it, as in retrieval-gates.json. citationValidity stays 1.0: the server refuses any answer citing an id no tool returned.",
+  "_comment": "Citation eval gates for the agentic /recommend (R14 phase 4, step 3). Minimums = measured on Railway (claude-haiku-5-5, judge claude-haiku-4-5, 6 machines in 3 scenarios + 1 unknown machine, 2026-12-01, second run after the truncation fix) minus a margin; 6 cases is a small sample, so the margins are wide. citationValidity stays 1.0: the server refuses any answer citing an id no tool returned. Raise a gate when a change measurably improves it; lower one only with a written reason.",
   "gates": {
     "minCases": 4,
-    "answerRate": 0.6,
+    "answerRate": 0.8,
     "citationValidity": 1.0,
-    "meanFaithfulness": 0.8,
-    "minFaithfulness": 0.5,
+    "meanFaithfulness": 0.85,
+    "minFaithfulness": 0.55,
     "unknownMachineAbstains": true
+  },
+  "measured": {
+    "answerRate": 1.0,
+    "citationValidity": 1.0,
+    "meanFaithfulness": 0.94,
+    "minFaithfulness": 0.65,
+    "minFaithfulnessNote": "M6_SURF: the judge marks down group averages cited through the group's sample runs despite the note in its context",
+    "unknownMachineAbstains": "false before the no_machine_evidence rule (answer was honest but ended in unsupported advice); the rule makes it a server-side abstention"
   }
 }

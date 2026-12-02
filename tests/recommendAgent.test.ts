@@ -216,6 +216,30 @@ describe('runRecommendAgent — abstaining', () => {
     expect((await runRecommendAgent(failure, { client })).abstainReason).toBe('no_evidence');
   });
 
+  it("abstains when no returned event is about the failed machine (other machines' history only)", async () => {
+    const other = { ...event(EV1, 10), nodeId: 'M4_ELEC', content: 'M4_ELEC broke down at cycle 10.' };
+    mockSearchEvents.mockResolvedValue({ events: [other], strategy: 'structured' });
+    const client = scriptedClient([{ tools: [search()] }, { text: `No events for this machine; M4_ELEC waited 5 cycles [event:${EV1}].` }]);
+    const r = await runRecommendAgent({ ...failure, nodeId: 'M99_X', metadata: { ...failure.metadata, machineId: 'M99_X' } }, { client });
+    expect(r).toMatchObject({ abstained: true, abstainReason: 'no_machine_evidence', citations: [] });
+  });
+
+  it("abstains when only benchmark runs came back, no event of the machine", async () => {
+    mockQueryRuns.mockResolvedValue({ filters: {}, total: 1, groups: [], runs: [{ run_id: RUN1, scenario_id: SCENARIO, scenario_name: 'Apex', source: 'eval', provider: 'heuristic', model: null, seed: 1,
+      breakdown_rate: 0.03, faults: [], units: 50, plan_done_cycle: 90, cost_usd: 0, llm_calls: 0, llm_decision_share: null,
+      llm_priced_bid_share: 0, fallbacks: 0, truncated: 0, replay_url: null, created_at: '2026-11-29T00:00:00.000Z' }] });
+    const client = scriptedClient([{ tools: [{ name: 'query_runs', input: {} }] }, { text: `Heuristic made 50 units [run:${RUN1}].` }]);
+    expect((await runRecommendAgent(failure, { client })).abstainReason).toBe('no_machine_evidence');
+  });
+
+  it('counts events of the machine id when the node id differs', async () => {
+    const byMachine = { ...event(EV1, 10), nodeId: 'M2_WELD' };
+    mockSearchEvents.mockResolvedValue({ events: [byMachine], strategy: 'structured' });
+    const client = scriptedClient([{ tools: [search()] }, { text: `x [event:${EV1}]` }]);
+    const r = await runRecommendAgent({ ...failure, nodeId: 'cell-3' }, { client });
+    expect(r.abstained).toBe(false);
+  });
+
   it('abstains when the model says INSUFFICIENT_EVIDENCE, with the fixed sentence', async () => {
     const client = scriptedClient([{ tools: [search()] }, { text: '**INSUFFICIENT_EVIDENCE**: no past failures of M2_WELD.' }]);
     const r = await runRecommendAgent(failure, { client });
@@ -314,8 +338,8 @@ describe('runRecommendAgent — query_runs', () => {
   it("defaults to the failure's scenario, caps the run list, and makes a group's sample runs citable", async () => {
     mockQueryRuns.mockResolvedValue({ filters: {}, total: 2, groups: [group('heuristic', null, [RUN1]), group('claude', 'claude-haiku-5-5', [RUN2])], runs: [] });
     const client = scriptedClient([
-      { tools: [{ name: 'query_runs', input: { limit: 200 } }] },
-      { text: `AI runs finished earlier [run:${RUN2}] than heuristic ones [run:${RUN1}].` },
+      { tools: [search(), { name: 'query_runs', input: { limit: 200 } }] },
+      { text: `M2_WELD broke down before [event:${EV1}]. AI runs finished earlier [run:${RUN2}] than heuristic ones [run:${RUN1}].` },
     ]);
     const r = await runRecommendAgent(failure, { client });
     expect(mockQueryRuns).toHaveBeenCalledWith({ scenario: SCENARIO, faults: 'none', limit: 10 });

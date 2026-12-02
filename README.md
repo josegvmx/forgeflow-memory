@@ -299,7 +299,8 @@ under 150 words, citing each claim as `[event:<id>]` or `[run:<id>]`. The server
 - accepts the answer only if it cites at least one item, **every** citation is an id a tool returned in this
   request, none is left unclosed, and the answer wasn't cut off at the output limit; otherwise the model gets
   one repair turn, then the request abstains;
-- abstains when no tool returned anything citable or the model says it lacks evidence. An abstention is a
+- abstains when no tool returned anything citable, when no returned event is about the failed machine itself
+  (other machines' history isn't evidence for this one), or when the model says it lacks evidence. An abstention is a
   fixed sentence (`"abstained": true`, no citations), never the model's text, and is not cached;
 - validates every tool input (strict schemas, capped sizes) and, with `scopeToScenario: true`, refuses tool
   calls that name another scenario.

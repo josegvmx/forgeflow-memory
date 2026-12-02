@@ -23,6 +23,10 @@ export interface ToolContext {
   /** When true, a tool call naming another scenario is refused. */
   scopeToScenario: boolean;
   evidence: EvidenceSet;
+  /** The failed machine's ids (node and machine id). */
+  machineIds: ReadonlySet<string>;
+  /** Events returned so far whose node is the failed machine (the server abstains at 0). */
+  machineEvents: number;
 }
 
 export const MAX_EVENTS = 10;
@@ -112,6 +116,7 @@ async function runSearchEvents(id: string, raw: unknown, ctx: ToolContext): Prom
     ...(q.eventTypes ? { eventTypeFilter: q.eventTypes } : {}),
   });
   const items = events.filter(e => e.id).map(e => {
+    if (ctx.machineIds.has(e.nodeId)) ctx.machineEvents++;
     const content = oneLine(e.content, MAX_CONTENT_CHARS);
     ctx.evidence.add('event', e.id!, `node=${e.nodeId} cycle=${e.cycle} type=${e.eventType} mode=${e.mode}: ${content}`);
     return { id: e.id, node: e.nodeId, cycle: e.cycle, type: e.eventType, mode: e.mode, ...(e.runId ? { runId: e.runId } : {}), content };

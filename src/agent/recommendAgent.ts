@@ -18,7 +18,9 @@ import type { MachineFailureEvent } from '../audit/events.js';
 //
 // The model searches with tools (search_events, query_runs) and answers with citations. The server:
 //   - runs at most MAX_TOOL_ROUNDS rounds of tool calls, then expects an answer;
-//   - abstains when no tool returned anything citable, or the model says INSUFFICIENT_EVIDENCE;
+//   - abstains when no tool returned anything citable, when no returned event is about the failed
+//     machine itself (other machines' history is not evidence for this one), or when the model says
+//     INSUFFICIENT_EVIDENCE;
 //   - accepts the answer only if it cites ≥ 1 item and every citation is an id a tool returned in this
 //     request, none left unclosed, and the answer wasn't cut off (max_tokens); otherwise the model gets
 //     one repair turn, then the request abstains.
@@ -43,7 +45,7 @@ export interface AgentOptions {
   scopeToScenario?: boolean;
 }
 
-export type AbstainReason = 'no_evidence' | 'model_abstained' | 'citations_failed' | 'truncated' | 'tool_budget' | 'output_guard';
+export type AbstainReason = 'no_evidence' | 'no_machine_evidence' | 'model_abstained' | 'citations_failed' | 'truncated' | 'tool_budget' | 'output_guard';
 
 export interface AgentResult {
   answer: string;
@@ -71,7 +73,13 @@ export async function runRecommendAgent(failure: MachineFailureEvent, options: A
   const client = options.client ?? new Anthropic();
   const model = options.model ?? process.env.RECOMMEND_MODEL ?? DEFAULT_RECOMMEND_MODEL;
   const evidence = new EvidenceSet();
-  const ctx = { scenarioId: failure.scenarioId, scopeToScenario: options.scopeToScenario ?? false, evidence };
+  const ctx = {
+    scenarioId: failure.scenarioId,
+    scopeToScenario: options.scopeToScenario ?? false,
+    evidence,
+    machineIds: new Set([failure.nodeId, failure.metadata.machineId]),
+    machineEvents: 0,
+  };
   const toolCalls: AgentResult['toolCalls'] = [];
   const usage = { input_tokens: 0, output_tokens: 0, calls: 0 };
   const stopReasons: string[] = [];
@@ -116,6 +124,7 @@ export async function runRecommendAgent(failure: MachineFailureEvent, options: A
     const text = textOf(res);
     if (guardOutput(text) !== text || text.includes('Security rules (these override')) return abstain('output_guard', OFF_TOPIC_REPLY);
     if (evidence.size === 0) return abstain('no_evidence', text);
+    if (ctx.machineEvents === 0) return abstain('no_machine_evidence', text);
     if (isAbstention(text)) return abstain('model_abstained', text);
 
     const truncated = res.stop_reason === 'max_tokens';
