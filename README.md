@@ -238,13 +238,14 @@ Honesty columns are required: `llm_decision_share`, `llm_priced_bid_share`, `fal
 filters, fixed aggregates, no free SQL (`src/audit/runsQuery.ts`); an unknown parameter is a 400.
 ```
 GET /runs?scenario=<id>&provider=claude&model=claude-haiku-5-5&source=eval&seedMin=0&seedMax=4
-         &breakdownRate=0.03&faults=none|only|any&limit=0..200
+         &breakdownRate=0.03|none&flags=default|KEY=value,KEY=value&faults=none|only|any&limit=0..200
 → { "filters": {...}, "total": 24,
     "groups": [ { "scenario_id", "scenario_name", "provider", "model", "n", "seeds", "units_mean",
                   "plan_done_cycle_mean", "plan_done_share", "cost_usd", "cost_per_unit", "llm_calls",
                   "llm_decision_share_mean", "llm_priced_bid_share_mean", "fallback_rate",
                   "truncated_rate", "truncated_recorded" }, ... ],
-    "runs": [ { "run_id", "provider", "model", "seed", "units", "plan_done_cycle", "cost_usd",
+    "conditions": [ { "breakdown_rate", "flags", "n", "seeds", "providers" }, ... ],
+    "runs": [ { "run_id", "provider", "model", "seed", "flags", "units", "plan_done_cycle", "cost_usd",
                 "replay_url", ... }, ... ] }
 ```
 One group per (scenario, provider, model), heuristic first. `faults` defaults to `none`: fault-injected
@@ -252,6 +253,12 @@ runs answer a different question than benchmark runs. `model=none` selects rows 
 `plan_done_cycle_mean` covers runs that finished the plan (`plan_done_share` of them); `cost_per_unit`
 is total cost ÷ total units; `fallback_rate` and `truncated_rate` are per LLM call (null without calls;
 truncation only over rows that recorded it). `runs` lists the newest `limit` rows (default 50, 0 = none).
+
+Groups mix conditions: an eval export holds several breakdown rates and flag arms (defaults plus ablations
+such as `FORGEFLOW_RESCUE_STALLED=false`) per seed. `conditions` lists the distinct (breakdown rate, flag
+arm) pairs among the matching runs, with their providers; filter on one (`breakdownRate`, `flags`) to compare
+like with like. `flags=default` means no `FORGEFLOW_*` flag was set; `flags=K=V,K=V` matches exactly that set
+(values compared as text). `breakdownRate=none` selects runs without a recorded rate.
 
 `debug: true` includes `_debugContext` — the raw formatted string passed to the LLM. Used by the eval pipeline for faithfulness checks.
 
@@ -444,13 +451,14 @@ Findings and the gate: [docs/retrieval-findings.md](docs/retrieval-findings.md);
 
 ## Demo UI
 
-A React demo UI is served at `GET /` on the same host as the API (no separate deployment needed). It has three tabs:
+A React demo UI is served at `GET /` on the same host as the API (no separate deployment needed). It has four tabs:
 
 - **Query** — natural language search with topK slider, scenario and event type filters, synthesis result, and suggested query chips
 - **Scenario Summary** — all recorded events grouped by node with stats breakdown
 - **Recommend** — agentic failure recommendation for a sim scenario (picked from `GET /runs`) and one of its machines (from `GET /scenarios/:id/machines`, shown as id + station, e.g. M6-SURF, with its breakdown count), by failure type + mode: citations shown as E1 / R1 marks with a sources line, an abstention note when the evidence isn't there, and a ⚡ cache hit indicator
+- **Benchmark** (`/#benchmark`) — per scenario and condition (breakdown rate + flag arm, from `GET /runs` `conditions`), each provider/model against the heuristic: runs and seeds, mean units, a units delta **paired by seed** (mean, range, seeds better/worse), plan-done share and cycle, cost per unit, LLM decision / priced-bid share and fallbacks. Thin evidence is labelled (unseeded app runs, fewer than 3 paired seeds, no baseline in the condition). Click a row for its runs, with replay links to ForgeFlow. The page logic is `public/benchmark.js` (unit-tested in `tests/benchmark.test.ts`)
 
-No build step — React is loaded from CDN. The UI is a single file at `public/index.html`.
+No build step — React is loaded from CDN. The UI is `public/index.html` plus `public/benchmark.js`.
 
 Live demo: [forgeflow-memory-production.up.railway.app](https://forgeflow-memory-production.up.railway.app)
 
