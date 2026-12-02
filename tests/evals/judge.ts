@@ -25,10 +25,10 @@ export interface JudgeResult {
   reasoning: string;      // one-sentence explanation
 }
 
-async function judgeWithAnthropic(context: string, summary: string): Promise<JudgeResult> {
+async function judgeWithAnthropic(context: string, summary: string, model?: string): Promise<JudgeResult> {
   const client = new Anthropic();
   const message = await client.messages.create({
-    model:      process.env.JUDGE_MODEL ?? 'claude-haiku-4-5-20251001',
+    model:      model ?? process.env.JUDGE_MODEL ?? 'claude-haiku-4-5-20251001',
     // Room for models that reason before answering; the JSON verdict itself is short.
     max_tokens: 4096,
     system:     JUDGE_PROMPT,
@@ -81,10 +81,12 @@ async function judgeWithOllama(context: string, summary: string): Promise<JudgeR
  */
 export async function judgeRelevance(
   context: string,
-  summary: string
+  summary: string,
+  /** Anthropic judge model; default JUDGE_MODEL env, else claude-haiku-4-5. */
+  model?: string
 ): Promise<JudgeResult> {
   const provider = process.env.SYNTHESIS_PROVIDER ?? 'anthropic';
   return provider === 'ollama'
     ? judgeWithOllama(context, summary)
-    : judgeWithAnthropic(context, summary);
+    : judgeWithAnthropic(context, summary, model);
 }

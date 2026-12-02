@@ -370,7 +370,8 @@ npm test              # unit tests (no DB or API keys required)
 npm run test:watch    # watch mode
 npm run test:eval     # RAG eval suite (requires DB + VOYAGE_API_KEY + ANTHROPIC_API_KEY)
 npm run eval:recommend  # citation eval for the agentic /recommend (store with the sim export + both keys);
-                        # gates: tests/evals/fixtures/recommend-gates.json; RECOMMEND_EVAL_OUT=<file> saves the report
+                        # gates: tests/evals/fixtures/recommend-gates.json; RECOMMEND_EVAL_OUT=<file> saves the report;
+                        # judge claude-sonnet-5-5 (JUDGE_MODEL overrides); results and history: docs/recommend-eval.md
 npm run deploy:seed   # apply schema + seed demo data (idempotent; the server also runs both at startup)
 ```
 

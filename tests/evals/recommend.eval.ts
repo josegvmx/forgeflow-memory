@@ -24,12 +24,14 @@ import type { MachineFailureEvent } from '../../src/audit/events.js';
 //   - a machine that isn't in the store must get an abstention.
 // Gates: tests/evals/fixtures/recommend-gates.json. Needs an embedding key and ANTHROPIC_API_KEY;
 // skips (reported, never passed) without them. RECOMMEND_EVAL_OUT=<file.json> writes the report;
-// JUDGE_MODEL=<model> swaps the judge (default claude-haiku-4-5).
+// JUDGE_MODEL=<model> swaps the judge (default claude-sonnet-5-5 for this eval).
 // ============================================================
 
 const gatesFile: { gates: RecommendGates } = JSON.parse(readFileSync(new URL('./fixtures/recommend-gates.json', import.meta.url), 'utf8'));
 const MAX_SCENARIOS = Number(process.env.RECOMMEND_EVAL_SCENARIOS ?? 3);
 const UNKNOWN_MACHINE = 'M99_NOT_IN_STORE';
+/** Judge for this eval: claude-sonnet-5-5 agreed with hand checks; claude-haiku-4-5 misread correct answers (docs/recommend-eval.md). */
+const JUDGE = process.env.JUDGE_MODEL ?? 'claude-sonnet-5-5';
 
 let results: RecommendCaseResult[] = [];
 let summary: RecommendSummary | null = null;
@@ -55,8 +57,10 @@ async function runCase(label: string, failure: MachineFailureEvent, expectAbstai
   let violations: string[] = [];
   let judgeContext: string | null = null;
   if (!r.abstained) {
-    judgeContext = citedEvidenceContext(citations, evidenceMap);
-    const judged = await judgeRelevance(judgeContext, r.recommendation);
+    const m = failure.metadata;
+    const asked = `${m.machineId} (${m.failureType}, ${m.affectedCapacity}% capacity lost) at cycle ${failure.cycle}, scenario ${failure.scenarioId}, mode ${failure.mode}`;
+    judgeContext = citedEvidenceContext(citations, evidenceMap, asked);
+    const judged = await judgeRelevance(judgeContext, r.recommendation, JUDGE);
     faithfulness = judged.score;
     violations = judged.violations;
   }
@@ -106,7 +110,7 @@ beforeAll(async () => {
   console.log('[recommend] summary', JSON.stringify(summary, null, 2));
   for (const r of results.filter(x => x.violations.length)) console.log(`[recommend] ${r.label} violations:\n  - ${r.violations.join('\n  - ')}`);
   if (process.env.RECOMMEND_EVAL_OUT) {
-    writeFileSync(process.env.RECOMMEND_EVAL_OUT, JSON.stringify({ ranAt: new Date().toISOString(), model: process.env.RECOMMEND_MODEL ?? 'claude-haiku-5-5', judgeModel: process.env.JUDGE_MODEL ?? 'claude-haiku-4-5-20251001', summary, results }, null, 2));
+    writeFileSync(process.env.RECOMMEND_EVAL_OUT, JSON.stringify({ ranAt: new Date().toISOString(), model: process.env.RECOMMEND_MODEL ?? 'claude-haiku-5-5', judgeModel: JUDGE, summary, results }, null, 2));
   }
 }, 900_000);
 

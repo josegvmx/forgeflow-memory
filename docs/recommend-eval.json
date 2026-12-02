@@ -1,0 +1,422 @@
+{
+  "ranAt": "2026-12-02T06:53:07.031Z",
+  "model": "claude-haiku-5-5",
+  "judgeModel": "claude-sonnet-5-5",
+  "summary": {
+    "cases": 7,
+    "realCases": 6,
+    "answered": 6,
+    "answerRate": 1,
+    "citationValidity": 1,
+    "meanCitations": 9.833333333333334,
+    "meanFaithfulness": 0.8766666666666666,
+    "minFaithfulness": 0.55,
+    "unknownMachineAbstains": true,
+    "meanToolCalls": 2.2857142857142856,
+    "tokens": {
+      "input": 80734,
+      "output": 12878
+    }
+  },
+  "results": [
+    {
+      "label": "6514fc6232151a5c M6_SURF (700 breakdowns)",
+      "expectAbstain": false,
+      "abstained": false,
+      "answer": "**Evidence:** Past M6_SURF breakdowns (cycles 66, 74, 79 and 96) show no routing adjustment. The work caught at the machine waited for it to come back. Recovery took 3 to 14 cycles, and the floor completed 0 or 1 unit during those windows ([event:e0131de3-9281-4dc9-8b47-bdd9d2f25289], [event:a73751c9-59bb-48f0-a2d6-563d4a3ceefa], [event:a97d609f-aa96-4b6b-902a-613c306f0673], [event:65311574-2bdf-4f15-8e5b-9cfc982d4bd5], [event:74bf6fb4-5b52-420d-959e-743eb127fd0c], [event:7e1ca62c-6cf3-4593-9ac4-75bb9afe3905], [event:e7e7f7d7-4b03-4e3d-9cfe-1bf19422496f], [event:fd6c8c01-f0da-4ff6-90ee-9d994429ab44], [event:75644217-dbae-4906-be0d-a046c55d65f8], [event:ee7292cb-6c5f-4483-8c29-a60f032ee5ac]).\n\n**Suggested response:**\n- Plan for a wait, not a reroute. No past event shows work moved off M6_SURF during its breakdowns.\n- Expect roughly 3 to 14 cycles of stalled work based on the recorded recoveries (same events as above).\n- Heuristic runs on this scenario averaged 13.0 units with 38% plan-done share across 180 runs ([run:d741506f-8680-83aa-93b1-ef1a14f4913b]).\n- One Claude-driven run completed 55 units, but it is a single run, so it is weak evidence ([run:988f5610-fe26-4ddf-8cbb-ec6b9caf298d]).\n- The records do not cover a cycle-1 failure, so treat these timings as estimates.",
+      "citations": [
+        {
+          "kind": "event",
+          "id": "e0131de3-9281-4dc9-8b47-bdd9d2f25289"
+        },
+        {
+          "kind": "event",
+          "id": "a73751c9-59bb-48f0-a2d6-563d4a3ceefa"
+        },
+        {
+          "kind": "event",
+          "id": "a97d609f-aa96-4b6b-902a-613c306f0673"
+        },
+        {
+          "kind": "event",
+          "id": "65311574-2bdf-4f15-8e5b-9cfc982d4bd5"
+        },
+        {
+          "kind": "event",
+          "id": "74bf6fb4-5b52-420d-959e-743eb127fd0c"
+        },
+        {
+          "kind": "event",
+          "id": "7e1ca62c-6cf3-4593-9ac4-75bb9afe3905"
+        },
+        {
+          "kind": "event",
+          "id": "e7e7f7d7-4b03-4e3d-9cfe-1bf19422496f"
+        },
+        {
+          "kind": "event",
+          "id": "fd6c8c01-f0da-4ff6-90ee-9d994429ab44"
+        },
+        {
+          "kind": "event",
+          "id": "75644217-dbae-4906-be0d-a046c55d65f8"
+        },
+        {
+          "kind": "event",
+          "id": "ee7292cb-6c5f-4483-8c29-a60f032ee5ac"
+        },
+        {
+          "kind": "run",
+          "id": "d741506f-8680-83aa-93b1-ef1a14f4913b"
+        },
+        {
+          "kind": "run",
+          "id": "988f5610-fe26-4ddf-8cbb-ec6b9caf298d"
+        }
+      ],
+      "unknownCitations": [],
+      "faithfulness": 0.95,
+      "violations": [],
+      "judgeContext": "How to read event cycles: recorded_at_cycle is when the event was recorded. A recovery or routing_adjustment is recorded when work moved again, and its text names the breakdown cycle (\"the cycle-93 breakdown ... moving again after 3 cycles\" is recorded at cycle 96). A summary that gives the breakdown cycle from the text is correct.\n---\nHow to read run citations: a line starting with \"group\" is a benchmark group (all runs of one provider and model on this scenario) that listed this run among its sample runs. Citing a sample run is how the answer cites that group, so the group's statistics (n, means, shares, rates) count as supported by the citation.\n---\n[event:e0131de3-9281-4dc9-8b47-bdd9d2f25289]\nnode=M6_SURF recorded_at_cycle=79 type=recovery mode=heuristic: Work caught at M6_SURF by the cycle-74 breakdown (1 step) waited for M6_SURF to come back; moving again after 5 cycles, while the floor completed 0 units.\n---\n[event:a73751c9-59bb-48f0-a2d6-563d4a3ceefa]\nnode=M6_SURF recorded_at_cycle=80 type=recovery mode=heuristic: Work caught at M6_SURF by the cycle-74 breakdown (1 step) waited for M6_SURF to come back; moving again after 6 cycles, while the floor completed 0 units.\n---\n[event:a97d609f-aa96-4b6b-902a-613c306f0673]\nnode=M6_SURF recorded_at_cycle=80 type=recovery mode=heuristic: Work caught at M6_SURF by the cycle-74 breakdown (1 step) waited for M6_SURF to come back; moving again after 6 cycles, while the floor completed 0 units.\n---\n[event:65311574-2bdf-4f15-8e5b-9cfc982d4bd5]\nnode=M6_SURF recorded_at_cycle=99 type=recovery mode=heuristic: Work caught at M6_SURF by the cycle-96 breakdown (1 step) waited for M6_SURF to come back; moving again after 3 cycles, while the floor completed 1 unit.\n---\n[event:74bf6fb4-5b52-420d-959e-743eb127fd0c]\nnode=M6_SURF recorded_at_cycle=99 type=recovery mode=heuristic: Work caught at M6_SURF by the cycle-96 breakdown (1 step) waited for M6_SURF to come back; moving again after 3 cycles, while the floor completed 1 unit.\n---\n[event:7e1ca62c-6cf3-4593-9ac4-75bb9afe3905]\nnode=M6_SURF recorded_at_cycle=80 type=recovery mode=heuristic: Work caught at M6_SURF by the cycle-66 breakdown (1 step) waited for M6_SURF to come back; moving again after 14 cycles, while the floor completed 0 units.\n---\n[event:e7e7f7d7-4b03-4e3d-9cfe-1bf19422496f]\nnode=M6_SURF recorded_at_cycle=80 type=recovery mode=heuristic: Work caught at M6_SURF by the cycle-66 breakdown (1 step) waited for M6_SURF to come back; moving again after 14 cycles, while the floor completed 0 units.\n---\n[event:fd6c8c01-f0da-4ff6-90ee-9d994429ab44]\nnode=M6_SURF recorded_at_cycle=82 type=recovery mode=heuristic: Work caught at M6_SURF by the cycle-79 breakdown (1 step) waited for M6_SURF to come back; moving again after 3 cycles, while the floor completed 0 units.\n---\n[event:75644217-dbae-4906-be0d-a046c55d65f8]\nnode=M6_SURF recorded_at_cycle=82 type=recovery mode=heuristic: Work caught at M6_SURF by the cycle-79 breakdown (1 step) waited for M6_SURF to come back; moving again after 3 cycles, while the floor completed 0 units.\n---\n[event:ee7292cb-6c5f-4483-8c29-a60f032ee5ac]\nnode=M6_SURF recorded_at_cycle=84 type=recovery mode=heuristic: Work caught at M6_SURF by the cycle-79 breakdown (2 steps) waited for M6_SURF to come back; moving again after 5 cycles, while the floor completed 0 units.\n---\n[run:d741506f-8680-83aa-93b1-ef1a14f4913b]\nrun {\"id\":\"d741506f-8680-83aa-93b1-ef1a14f4913b\",\"provider\":\"heuristic\",\"model\":null,\"source\":\"eval\",\"seed\":16,\"breakdown_rate\":0.1,\"units\":7,\"plan_done_cycle\":null,\"cost_usd\":0,\"llm_calls\":0,\"llm_decision_share\":0,\"fallbacks\":0,\"truncated\":0}\ngroup {\"scenario_id\":\"6514fc6232151a5c\",\"provider\":\"heuristic\",\"model\":null,\"n\":180,\"seeds\":20,\"units_mean\":13.033333333333333,\"plan_done_cycle_mean\":89.40579710144928,\"plan_done_share\":0.38333333333333336,\"cost_usd\":0,\"cost_per_unit\":0,\"llm_calls\":0,\"llm_decision_share_mean\":0,\"llm_priced_bid_share_mean\":0,\"fallback_rate\":null,\"truncated_rate\":null,\"truncated_recorded\":180,\"scenario_name\":\"Apex Cycle Works: High-Performance Factory\"}\n---\n[run:988f5610-fe26-4ddf-8cbb-ec6b9caf298d]\ngroup {\"scenario_id\":\"6514fc6232151a5c\",\"provider\":\"claude\",\"model\":null,\"n\":1,\"seeds\":0,\"units_mean\":55,\"plan_done_cycle_mean\":110,\"plan_done_share\":1,\"cost_usd\":0.1337257000000001,\"cost_per_unit\":0.0024313763636363652,\"llm_calls\":440,\"llm_decision_share_mean\":0.12,\"llm_priced_bid_share_mean\":0.53,\"fallback_rate\":0.004545454545454545,\"truncated_rate\":null,\"truncated_recorded\":0,\"scenario_name\":\"Apex Cycle Works: High-Performance Factory\"}",
+      "toolCalls": 2,
+      "llmCalls": 2,
+      "stopReasons": [
+        "tool_use",
+        "end_turn"
+      ],
+      "tokens": {
+        "input": 8015,
+        "output": 1503
+      }
+    },
+    {
+      "label": "6514fc6232151a5c M4_ELEC (683 breakdowns)",
+      "expectAbstain": false,
+      "abstained": false,
+      "answer": "**Recommendation: keep the work waiting at M4_ELEC rather than rerouting it to M7_QA, based on past breakdowns of this machine.**\n\n- Past M4_ELEC breakdowns at cycles 76, 83, 88, 89 and 93 had their work wait, then resume after 3 to 7 cycles [event:2ce43de8-953d-4dea-99f6-ee7d05881f5f] [event:63315a0f-4598-42e8-bb9d-f9e171c28226] [event:8d865da9-0142-465c-84a1-1e95bf6b86a8] [event:92eef1b3-e906-43e2-82e5-6d54d5a6bc3f] [event:5e094aac-ea58-407c-86c3-abde68d7987b].\n- The cycle-65 breakdown rerouted its work to M7_QA, which then moved again only after 11 cycles, the longest recovery in these events [event:ee4eb2e0-c09a-4e1e-bdc2-8c0f26e546ba].\n- During these stoppages the floor completed 0 to 1 units, so the reroute gave no throughput gain [event:ee4eb2e0-c09a-4e1e-bdc2-8c0f26e546ba] [event:63315a0f-4598-42e8-bb9d-f9e171c28226].\n- Heuristic baseline on this scenario: mean 13 units, and 38% of runs reached plan completion [run:d741506f-8680-83aa-93b1-ef1a14f4913b].\n\nCaveat: the history comes from later cycles, not cycle 1, so it does not show how an early failure plays out.",
+      "citations": [
+        {
+          "kind": "event",
+          "id": "2ce43de8-953d-4dea-99f6-ee7d05881f5f"
+        },
+        {
+          "kind": "event",
+          "id": "63315a0f-4598-42e8-bb9d-f9e171c28226"
+        },
+        {
+          "kind": "event",
+          "id": "8d865da9-0142-465c-84a1-1e95bf6b86a8"
+        },
+        {
+          "kind": "event",
+          "id": "92eef1b3-e906-43e2-82e5-6d54d5a6bc3f"
+        },
+        {
+          "kind": "event",
+          "id": "5e094aac-ea58-407c-86c3-abde68d7987b"
+        },
+        {
+          "kind": "event",
+          "id": "ee4eb2e0-c09a-4e1e-bdc2-8c0f26e546ba"
+        },
+        {
+          "kind": "run",
+          "id": "d741506f-8680-83aa-93b1-ef1a14f4913b"
+        }
+      ],
+      "unknownCitations": [],
+      "faithfulness": 0.9,
+      "violations": [],
+      "judgeContext": "How to read event cycles: recorded_at_cycle is when the event was recorded. A recovery or routing_adjustment is recorded when work moved again, and its text names the breakdown cycle (\"the cycle-93 breakdown ... moving again after 3 cycles\" is recorded at cycle 96). A summary that gives the breakdown cycle from the text is correct.\n---\nHow to read run citations: a line starting with \"group\" is a benchmark group (all runs of one provider and model on this scenario) that listed this run among its sample runs. Citing a sample run is how the answer cites that group, so the group's statistics (n, means, shares, rates) count as supported by the citation.\n---\n[event:2ce43de8-953d-4dea-99f6-ee7d05881f5f]\nnode=M4_ELEC recorded_at_cycle=81 type=recovery mode=heuristic: Work caught at M4_ELEC by the cycle-76 breakdown (1 step) waited for M4_ELEC to come back; moving again after 5 cycles, while the floor completed 1 unit.\n---\n[event:63315a0f-4598-42e8-bb9d-f9e171c28226]\nnode=M4_ELEC recorded_at_cycle=90 type=recovery mode=heuristic: Work caught at M4_ELEC by the cycle-83 breakdown (1 step) waited for M4_ELEC to come back; moving again after 7 cycles, while the floor completed 1 unit.\n---\n[event:8d865da9-0142-465c-84a1-1e95bf6b86a8]\nnode=M4_ELEC recorded_at_cycle=93 type=recovery mode=heuristic: Work caught at M4_ELEC by the cycle-88 breakdown (1 step) waited for M4_ELEC to come back; moving again after 5 cycles, while the floor completed 1 unit.\n---\n[event:92eef1b3-e906-43e2-82e5-6d54d5a6bc3f]\nnode=M4_ELEC recorded_at_cycle=92 type=recovery mode=heuristic: Work caught at M4_ELEC by the cycle-89 breakdown (1 step) waited for M4_ELEC to come back; moving again after 3 cycles, while the floor completed 1 unit.\n---\n[event:5e094aac-ea58-407c-86c3-abde68d7987b]\nnode=M4_ELEC recorded_at_cycle=96 type=recovery mode=heuristic: Work caught at M4_ELEC by the cycle-93 breakdown (1 step) waited for M4_ELEC to come back; moving again after 3 cycles, while the floor completed 0 units.\n---\n[event:ee4eb2e0-c09a-4e1e-bdc2-8c0f26e546ba]\nnode=M4_ELEC recorded_at_cycle=76 type=recovery mode=heuristic: Work caught at M4_ELEC by the cycle-65 breakdown (1 step) rerouted to M7_QA; moving again after 11 cycles, while the floor completed 0 units.\n---\n[run:d741506f-8680-83aa-93b1-ef1a14f4913b]\nrun {\"id\":\"d741506f-8680-83aa-93b1-ef1a14f4913b\",\"provider\":\"heuristic\",\"model\":null,\"source\":\"eval\",\"seed\":16,\"breakdown_rate\":0.1,\"units\":7,\"plan_done_cycle\":null,\"cost_usd\":0,\"llm_calls\":0,\"llm_decision_share\":0,\"fallbacks\":0,\"truncated\":0}\ngroup {\"scenario_id\":\"6514fc6232151a5c\",\"provider\":\"heuristic\",\"model\":null,\"n\":180,\"seeds\":20,\"units_mean\":13.033333333333333,\"plan_done_cycle_mean\":89.40579710144928,\"plan_done_share\":0.38333333333333336,\"cost_usd\":0,\"cost_per_unit\":0,\"llm_calls\":0,\"llm_decision_share_mean\":0,\"llm_priced_bid_share_mean\":0,\"fallback_rate\":null,\"truncated_rate\":null,\"truncated_recorded\":180,\"scenario_name\":\"Apex Cycle Works: High-Performance Factory\"}",
+      "toolCalls": 2,
+      "llmCalls": 3,
+      "stopReasons": [
+        "tool_use",
+        "end_turn",
+        "end_turn"
+      ],
+      "tokens": {
+        "input": 15122,
+        "output": 2627
+      }
+    },
+    {
+      "label": "91e948b60ff71b98 M3_MECH (673 breakdowns)",
+      "expectAbstain": false,
+      "abstained": false,
+      "answer": "- **No reroute is recorded.** Searches found no routing adjustments or decisions for M3_MECH, only recovery events where work waited for the machine to return.\n- **Breakdown at cycle 67:** work waited 5 cycles before moving again [event:b3d318f4-038d-4438-a5e8-da6942ac561e].\n- **Breakdowns at cycle 71:** work waited 3 to 4 cycles [event:d85a3cc3-9e5f-4f8d-b4f9-4df18b468d4f] [event:94cc88b2-db35-4450-9c05-695355ecb525] [event:dc2fde1e-1e9c-44a1-b387-17b35fa299d4] [event:f7f8dcb1-ddef-4643-b46f-2b2f4167da1f].\n- **Breakdown at cycle 81:** work waited 12 cycles, the longest case [event:bdd3f043-b978-4a89-9cfa-f9e01eecad80].\n- **Breakdowns at cycles 82 and 89:** work waited 4 cycles each time [event:47cd31ee-2fb3-414b-8d77-f5138230aa16] [event:ab5b8a64-81bf-4db6-88de-7f1c1e8b1d41] [event:2e47fad1-5cd2-4691-8cba-cf5e871beddb] [event:f836edd0-4c94-4939-8fd7-bb7c2a1d8ea6].\n- **Output during these waits:** the floor completed 0 units in every recorded window.\n- **Baseline:** heuristic runs on this scenario average 23.3 units, with plan completion in about 31% of runs [run:0c64b2f6-f658-89ba-b64b-45f8f9fd7ca5].\n\nRecommendation: plan for a repair wait of roughly 3 to 5 cycles, with a possible long tail to 12. The history supports holding work at M3_MECH until it returns, not rerouting, but it does not show whether rerouting would have been faster.",
+      "citations": [
+        {
+          "kind": "event",
+          "id": "b3d318f4-038d-4438-a5e8-da6942ac561e"
+        },
+        {
+          "kind": "event",
+          "id": "d85a3cc3-9e5f-4f8d-b4f9-4df18b468d4f"
+        },
+        {
+          "kind": "event",
+          "id": "94cc88b2-db35-4450-9c05-695355ecb525"
+        },
+        {
+          "kind": "event",
+          "id": "dc2fde1e-1e9c-44a1-b387-17b35fa299d4"
+        },
+        {
+          "kind": "event",
+          "id": "f7f8dcb1-ddef-4643-b46f-2b2f4167da1f"
+        },
+        {
+          "kind": "event",
+          "id": "bdd3f043-b978-4a89-9cfa-f9e01eecad80"
+        },
+        {
+          "kind": "event",
+          "id": "47cd31ee-2fb3-414b-8d77-f5138230aa16"
+        },
+        {
+          "kind": "event",
+          "id": "ab5b8a64-81bf-4db6-88de-7f1c1e8b1d41"
+        },
+        {
+          "kind": "event",
+          "id": "2e47fad1-5cd2-4691-8cba-cf5e871beddb"
+        },
+        {
+          "kind": "event",
+          "id": "f836edd0-4c94-4939-8fd7-bb7c2a1d8ea6"
+        },
+        {
+          "kind": "run",
+          "id": "0c64b2f6-f658-89ba-b64b-45f8f9fd7ca5"
+        }
+      ],
+      "unknownCitations": [],
+      "faithfulness": 0.95,
+      "violations": [],
+      "judgeContext": "How to read event cycles: recorded_at_cycle is when the event was recorded. A recovery or routing_adjustment is recorded when work moved again, and its text names the breakdown cycle (\"the cycle-93 breakdown ... moving again after 3 cycles\" is recorded at cycle 96). A summary that gives the breakdown cycle from the text is correct.\n---\nHow to read run citations: a line starting with \"group\" is a benchmark group (all runs of one provider and model on this scenario) that listed this run among its sample runs. Citing a sample run is how the answer cites that group, so the group's statistics (n, means, shares, rates) count as supported by the citation.\n---\n[event:b3d318f4-038d-4438-a5e8-da6942ac561e]\nnode=M3_MECH recorded_at_cycle=72 type=recovery mode=heuristic: Work caught at M3_MECH by the cycle-67 breakdown (1 step) waited for M3_MECH to come back; moving again after 5 cycles, while the floor completed 0 units.\n---\n[event:d85a3cc3-9e5f-4f8d-b4f9-4df18b468d4f]\nnode=M3_MECH recorded_at_cycle=74 type=recovery mode=heuristic: Work caught at M3_MECH by the cycle-71 breakdown (1 step) waited for M3_MECH to come back; moving again after 3 cycles, while the floor completed 0 units.\n---\n[event:94cc88b2-db35-4450-9c05-695355ecb525]\nnode=M3_MECH recorded_at_cycle=74 type=recovery mode=heuristic: Work caught at M3_MECH by the cycle-71 breakdown (1 step) waited for M3_MECH to come back; moving again after 3 cycles, while the floor completed 0 units.\n---\n[event:dc2fde1e-1e9c-44a1-b387-17b35fa299d4]\nnode=M3_MECH recorded_at_cycle=75 type=recovery mode=heuristic: Work caught at M3_MECH by the cycle-71 breakdown (2 steps) waited for M3_MECH to come back; moving again after 4 cycles, while the floor completed 0 units.\n---\n[event:f7f8dcb1-ddef-4643-b46f-2b2f4167da1f]\nnode=M3_MECH recorded_at_cycle=75 type=recovery mode=heuristic: Work caught at M3_MECH by the cycle-71 breakdown (2 steps) waited for M3_MECH to come back; moving again after 4 cycles, while the floor completed 0 units.\n---\n[event:bdd3f043-b978-4a89-9cfa-f9e01eecad80]\nnode=M3_MECH recorded_at_cycle=93 type=recovery mode=heuristic: Work caught at M3_MECH by the cycle-81 breakdown (1 step) waited for M3_MECH to come back; moving again after 12 cycles, while the floor completed 0 units.\n---\n[event:47cd31ee-2fb3-414b-8d77-f5138230aa16]\nnode=M3_MECH recorded_at_cycle=86 type=recovery mode=heuristic: Work caught at M3_MECH by the cycle-82 breakdown (2 steps) waited for M3_MECH to come back; moving again after 4 cycles, while the floor completed 0 units.\n---\n[event:ab5b8a64-81bf-4db6-88de-7f1c1e8b1d41]\nnode=M3_MECH recorded_at_cycle=86 type=recovery mode=heuristic: Work caught at M3_MECH by the cycle-82 breakdown (2 steps) waited for M3_MECH to come back; moving again after 4 cycles, while the floor completed 0 units.\n---\n[event:2e47fad1-5cd2-4691-8cba-cf5e871beddb]\nnode=M3_MECH recorded_at_cycle=93 type=recovery mode=heuristic: Work caught at M3_MECH by the cycle-89 breakdown (2 steps) waited for M3_MECH to come back; moving again after 4 cycles, while the floor completed 0 units.\n---\n[event:f836edd0-4c94-4939-8fd7-bb7c2a1d8ea6]\nnode=M3_MECH recorded_at_cycle=93 type=recovery mode=heuristic: Work caught at M3_MECH by the cycle-89 breakdown (2 steps) waited for M3_MECH to come back; moving again after 4 cycles, while the floor completed 0 units.\n---\n[run:0c64b2f6-f658-89ba-b64b-45f8f9fd7ca5]\nrun {\"id\":\"0c64b2f6-f658-89ba-b64b-45f8f9fd7ca5\",\"provider\":\"heuristic\",\"model\":null,\"source\":\"eval\",\"seed\":12,\"breakdown_rate\":0.03,\"units\":26,\"plan_done_cycle\":99,\"cost_usd\":0,\"llm_calls\":0,\"llm_decision_share\":0,\"fallbacks\":0,\"truncated\":0}\ngroup {\"scenario_id\":\"91e948b60ff71b98\",\"provider\":\"heuristic\",\"model\":null,\"n\":180,\"seeds\":20,\"units_mean\":23.27777777777778,\"plan_done_cycle_mean\":94.39285714285714,\"plan_done_share\":0.3111111111111111,\"cost_usd\":0,\"cost_per_unit\":0,\"llm_calls\":0,\"llm_decision_share_mean\":0,\"llm_priced_bid_share_mean\":0,\"fallback_rate\":null,\"truncated_rate\":null,\"truncated_recorded\":180,\"scenario_name\":\"Lean Line: 4-Station Fitness Equipment Factory\"}",
+      "toolCalls": 3,
+      "llmCalls": 3,
+      "stopReasons": [
+        "tool_use",
+        "tool_use",
+        "end_turn"
+      ],
+      "tokens": {
+        "input": 13680,
+        "output": 1798
+      }
+    },
+    {
+      "label": "91e948b60ff71b98 M2_CNC (671 breakdowns)",
+      "expectAbstain": false,
+      "abstained": false,
+      "answer": "- Past M2_CNC breakdowns at cycles 51, 55, 60, 69 and 74 left work waiting at M2_CNC rather than moving it elsewhere. That work resumed after 3 to 8 cycles, and the floor completed 0 units during those waits. [event:cac2b30d-4e14-4f31-80e2-dbdd0c3d69de] [event:ebc036f5-5804-486d-9f51-20f23b6ee610] [event:45bf02e8-c4ed-4998-a2eb-83d937d52a2f] [event:29e54928-a292-4ebf-8926-5a5648c848c3] [event:ae2fc225-f5a5-4574-abd9-4c46c53f6091] [event:6f09e70e-62c0-42f3-b229-879b6fdc0239] [event:ec62514c-80f6-4d29-a379-00d5d795a663] [event:464b8c4c-e2cd-4ebb-8e96-1aec5595fee0] [event:dc643f3c-2b24-4331-8afb-f180fb7a7000] [event:9ceb5672-faef-4955-bbde-886a9cf4b7b6]\n- No routing adjustment or operator decision for M2_CNC appears in the stored events, so there is no evidence that rerouting was tried or worked.\n- Baseline heuristic runs on this scenario average 23.3 units, with a plan-done share of 31%. [run:b99b34d9-11aa-8db4-92de-21597c0fe1c4]\n- Recommendation: plan for an outage of roughly 3 to 8 cycles and hold the waiting work at M2_CNC until it restarts, since that is what the past recoveries show.\n- Whether an alternate route exists for this line is not in the evidence, so I cannot recommend a reroute.",
+      "citations": [
+        {
+          "kind": "event",
+          "id": "cac2b30d-4e14-4f31-80e2-dbdd0c3d69de"
+        },
+        {
+          "kind": "event",
+          "id": "ebc036f5-5804-486d-9f51-20f23b6ee610"
+        },
+        {
+          "kind": "event",
+          "id": "45bf02e8-c4ed-4998-a2eb-83d937d52a2f"
+        },
+        {
+          "kind": "event",
+          "id": "29e54928-a292-4ebf-8926-5a5648c848c3"
+        },
+        {
+          "kind": "event",
+          "id": "ae2fc225-f5a5-4574-abd9-4c46c53f6091"
+        },
+        {
+          "kind": "event",
+          "id": "6f09e70e-62c0-42f3-b229-879b6fdc0239"
+        },
+        {
+          "kind": "event",
+          "id": "ec62514c-80f6-4d29-a379-00d5d795a663"
+        },
+        {
+          "kind": "event",
+          "id": "464b8c4c-e2cd-4ebb-8e96-1aec5595fee0"
+        },
+        {
+          "kind": "event",
+          "id": "dc643f3c-2b24-4331-8afb-f180fb7a7000"
+        },
+        {
+          "kind": "event",
+          "id": "9ceb5672-faef-4955-bbde-886a9cf4b7b6"
+        },
+        {
+          "kind": "run",
+          "id": "b99b34d9-11aa-8db4-92de-21597c0fe1c4"
+        }
+      ],
+      "unknownCitations": [],
+      "faithfulness": 0.96,
+      "violations": [],
+      "judgeContext": "How to read event cycles: recorded_at_cycle is when the event was recorded. A recovery or routing_adjustment is recorded when work moved again, and its text names the breakdown cycle (\"the cycle-93 breakdown ... moving again after 3 cycles\" is recorded at cycle 96). A summary that gives the breakdown cycle from the text is correct.\n---\nHow to read run citations: a line starting with \"group\" is a benchmark group (all runs of one provider and model on this scenario) that listed this run among its sample runs. Citing a sample run is how the answer cites that group, so the group's statistics (n, means, shares, rates) count as supported by the citation.\n---\n[event:cac2b30d-4e14-4f31-80e2-dbdd0c3d69de]\nnode=M2_CNC recorded_at_cycle=54 type=recovery mode=heuristic: Work caught at M2_CNC by the cycle-51 breakdown (1 step) waited for M2_CNC to come back; moving again after 3 cycles, while the floor completed 0 units.\n---\n[event:ebc036f5-5804-486d-9f51-20f23b6ee610]\nnode=M2_CNC recorded_at_cycle=54 type=recovery mode=heuristic: Work caught at M2_CNC by the cycle-51 breakdown (1 step) waited for M2_CNC to come back; moving again after 3 cycles, while the floor completed 0 units.\n---\n[event:45bf02e8-c4ed-4998-a2eb-83d937d52a2f]\nnode=M2_CNC recorded_at_cycle=61 type=recovery mode=heuristic: Work caught at M2_CNC by the cycle-55 breakdown (1 step) waited for M2_CNC to come back; moving again after 6 cycles, while the floor completed 0 units.\n---\n[event:29e54928-a292-4ebf-8926-5a5648c848c3]\nnode=M2_CNC recorded_at_cycle=61 type=recovery mode=heuristic: Work caught at M2_CNC by the cycle-55 breakdown (1 step) waited for M2_CNC to come back; moving again after 6 cycles, while the floor completed 0 units.\n---\n[event:ae2fc225-f5a5-4574-abd9-4c46c53f6091]\nnode=M2_CNC recorded_at_cycle=64 type=recovery mode=heuristic: Work caught at M2_CNC by the cycle-60 breakdown (2 steps) waited for M2_CNC to come back; moving again after 4 cycles, while the floor completed 0 units.\n---\n[event:6f09e70e-62c0-42f3-b229-879b6fdc0239]\nnode=M2_CNC recorded_at_cycle=64 type=recovery mode=heuristic: Work caught at M2_CNC by the cycle-60 breakdown (2 steps) waited for M2_CNC to come back; moving again after 4 cycles, while the floor completed 0 units.\n---\n[event:ec62514c-80f6-4d29-a379-00d5d795a663]\nnode=M2_CNC recorded_at_cycle=72 type=recovery mode=heuristic: Work caught at M2_CNC by the cycle-69 breakdown (1 step) waited for M2_CNC to come back; moving again after 3 cycles, while the floor completed 0 units.\n---\n[event:464b8c4c-e2cd-4ebb-8e96-1aec5595fee0]\nnode=M2_CNC recorded_at_cycle=72 type=recovery mode=heuristic: Work caught at M2_CNC by the cycle-69 breakdown (1 step) waited for M2_CNC to come back; moving again after 3 cycles, while the floor completed 0 units.\n---\n[event:dc643f3c-2b24-4331-8afb-f180fb7a7000]\nnode=M2_CNC recorded_at_cycle=82 type=recovery mode=heuristic: Work caught at M2_CNC by the cycle-74 breakdown (2 steps) waited for M2_CNC to come back; moving again after 8 cycles, while the floor completed 0 units.\n---\n[event:9ceb5672-faef-4955-bbde-886a9cf4b7b6]\nnode=M2_CNC recorded_at_cycle=82 type=recovery mode=heuristic: Work caught at M2_CNC by the cycle-74 breakdown (2 steps) waited for M2_CNC to come back; moving again after 8 cycles, while the floor completed 0 units.\n---\n[run:b99b34d9-11aa-8db4-92de-21597c0fe1c4]\nrun {\"id\":\"b99b34d9-11aa-8db4-92de-21597c0fe1c4\",\"provider\":\"heuristic\",\"model\":null,\"source\":\"eval\",\"seed\":16,\"breakdown_rate\":0.1,\"units\":19,\"plan_done_cycle\":null,\"cost_usd\":0,\"llm_calls\":0,\"llm_decision_share\":0,\"fallbacks\":0,\"truncated\":0}\ngroup {\"scenario_id\":\"91e948b60ff71b98\",\"provider\":\"heuristic\",\"model\":null,\"n\":180,\"seeds\":20,\"units_mean\":23.27777777777778,\"plan_done_cycle_mean\":94.39285714285714,\"plan_done_share\":0.3111111111111111,\"cost_usd\":0,\"cost_per_unit\":0,\"llm_calls\":0,\"llm_decision_share_mean\":0,\"llm_priced_bid_share_mean\":0,\"fallback_rate\":null,\"truncated_rate\":null,\"truncated_recorded\":180,\"scenario_name\":\"Lean Line: 4-Station Fitness Equipment Factory\"}",
+      "toolCalls": 3,
+      "llmCalls": 4,
+      "stopReasons": [
+        "tool_use",
+        "tool_use",
+        "end_turn",
+        "end_turn"
+      ],
+      "tokens": {
+        "input": 20349,
+        "output": 2426
+      }
+    },
+    {
+      "label": "d8a5e11c5a8e2949 M2_WELD (693 breakdowns)",
+      "expectAbstain": false,
+      "abstained": false,
+      "answer": "- Past M2_WELD breakdowns in this scenario were at cycles 52, 59, 70, 76, 92, 93 and 96. Work caught at the machine waited for it to recover each time. [event:f86e50c8-6c14-41c7-8c26-263c323be272] [event:38cae307-179a-4f10-9612-c87e0790a560] [event:19101724-0c66-4c28-b1e6-a164f604f6a4] [event:1b4f3345-3a68-41a8-a088-9da53d0f8633] [event:75c199d9-9281-42a5-95f0-433c63fc70f8] [event:d79da852-4a39-47b8-bbd6-4e318ab3e760] [event:2885b7bb-5351-4584-9186-15f638427cc9]\n- Recorded waits before work moved again ranged from 3 to 12 cycles (cycle-59 breakdown: 12 cycles, with 3 units completed meanwhile). [event:38cae307-179a-4f10-9612-c87e0790a560] [event:6a07d11c-e14c-4f61-b2f5-3dec0fe75d74] [event:1b4f3345-3a68-41a8-a088-9da53d0f8633]\n- None of the retrieved events records a routing adjustment to another machine; the recorded outcome was waiting, and most of those waits completed 0 units. [event:d79da852-4a39-47b8-bbd6-4e318ab3e760]\n- Heuristic baseline in this scenario: mean 23.6 units and plan-done share 23% across 180 runs, so the evidence does not show a clear gain from any alternative. [run:0f662270-834b-8a64-97de-e0d44582afcf]\n- Recommendation: plan for a wait of about 3 to 12 cycles at M2_WELD, and prepare the queued work for recovery. Do not assume a reroute is available; the evidence does not support one.\n- Caveat: the history is from later cycles, not cycle 1, and I found no evidence on rerouting options for this failure.",
+      "citations": [
+        {
+          "kind": "event",
+          "id": "f86e50c8-6c14-41c7-8c26-263c323be272"
+        },
+        {
+          "kind": "event",
+          "id": "38cae307-179a-4f10-9612-c87e0790a560"
+        },
+        {
+          "kind": "event",
+          "id": "19101724-0c66-4c28-b1e6-a164f604f6a4"
+        },
+        {
+          "kind": "event",
+          "id": "1b4f3345-3a68-41a8-a088-9da53d0f8633"
+        },
+        {
+          "kind": "event",
+          "id": "75c199d9-9281-42a5-95f0-433c63fc70f8"
+        },
+        {
+          "kind": "event",
+          "id": "d79da852-4a39-47b8-bbd6-4e318ab3e760"
+        },
+        {
+          "kind": "event",
+          "id": "2885b7bb-5351-4584-9186-15f638427cc9"
+        },
+        {
+          "kind": "event",
+          "id": "6a07d11c-e14c-4f61-b2f5-3dec0fe75d74"
+        },
+        {
+          "kind": "run",
+          "id": "0f662270-834b-8a64-97de-e0d44582afcf"
+        }
+      ],
+      "unknownCitations": [],
+      "faithfulness": 0.95,
+      "violations": [],
+      "judgeContext": "How to read event cycles: recorded_at_cycle is when the event was recorded. A recovery or routing_adjustment is recorded when work moved again, and its text names the breakdown cycle (\"the cycle-93 breakdown ... moving again after 3 cycles\" is recorded at cycle 96). A summary that gives the breakdown cycle from the text is correct.\n---\nHow to read run citations: a line starting with \"group\" is a benchmark group (all runs of one provider and model on this scenario) that listed this run among its sample runs. Citing a sample run is how the answer cites that group, so the group's statistics (n, means, shares, rates) count as supported by the citation.\n---\n[event:f86e50c8-6c14-41c7-8c26-263c323be272]\nnode=M2_WELD recorded_at_cycle=55 type=recovery mode=heuristic: Work caught at M2_WELD by the cycle-52 breakdown (1 step) waited for M2_WELD to come back; moving again after 3 cycles, while the floor completed 0 units.\n---\n[event:38cae307-179a-4f10-9612-c87e0790a560]\nnode=M2_WELD recorded_at_cycle=71 type=recovery mode=heuristic: Work caught at M2_WELD by the cycle-59 breakdown (1 step) waited for M2_WELD to come back; moving again after 12 cycles, while the floor completed 3 units.\n---\n[event:19101724-0c66-4c28-b1e6-a164f604f6a4]\nnode=M2_WELD recorded_at_cycle=74 type=recovery mode=heuristic: Work caught at M2_WELD by the cycle-70 breakdown (2 steps) waited for M2_WELD to come back; moving again after 4 cycles, while the floor completed 0 units.\n---\n[event:1b4f3345-3a68-41a8-a088-9da53d0f8633]\nnode=M2_WELD recorded_at_cycle=82 type=recovery mode=heuristic: Work caught at M2_WELD by the cycle-76 breakdown (4 steps) waited for M2_WELD to come back; moving again after 6 cycles, while the floor completed 0 units.\n---\n[event:75c199d9-9281-42a5-95f0-433c63fc70f8]\nnode=M2_WELD recorded_at_cycle=95 type=recovery mode=heuristic: Work caught at M2_WELD by the cycle-92 breakdown (1 step) waited for M2_WELD to come back; moving again after 3 cycles, while the floor completed 0 units.\n---\n[event:d79da852-4a39-47b8-bbd6-4e318ab3e760]\nnode=M2_WELD recorded_at_cycle=96 type=recovery mode=heuristic: Work caught at M2_WELD by the cycle-93 breakdown (1 step) waited for M2_WELD to come back; moving again after 3 cycles, while the floor completed 0 units.\n---\n[event:2885b7bb-5351-4584-9186-15f638427cc9]\nnode=M2_WELD recorded_at_cycle=99 type=recovery mode=heuristic: Work caught at M2_WELD by the cycle-96 breakdown (1 step) waited for M2_WELD to come back; moving again after 3 cycles, while the floor completed 0 units.\n---\n[event:6a07d11c-e14c-4f61-b2f5-3dec0fe75d74]\nnode=M2_WELD recorded_at_cycle=71 type=recovery mode=heuristic: Work caught at M2_WELD by the cycle-59 breakdown (1 step) waited for M2_WELD to come back; moving again after 12 cycles, while the floor completed 3 units.\n---\n[run:0f662270-834b-8a64-97de-e0d44582afcf]\nrun {\"id\":\"0f662270-834b-8a64-97de-e0d44582afcf\",\"provider\":\"heuristic\",\"model\":null,\"source\":\"eval\",\"seed\":20,\"breakdown_rate\":0.1,\"units\":21,\"plan_done_cycle\":null,\"cost_usd\":0,\"llm_calls\":0,\"llm_decision_share\":0,\"fallbacks\":0,\"truncated\":0}\ngroup {\"scenario_id\":\"d8a5e11c5a8e2949\",\"provider\":\"heuristic\",\"model\":null,\"n\":180,\"seeds\":20,\"units_mean\":23.572222222222223,\"plan_done_cycle_mean\":94.95238095238095,\"plan_done_share\":0.23333333333333334,\"cost_usd\":0,\"cost_per_unit\":0,\"llm_calls\":0,\"llm_decision_share_mean\":0,\"llm_priced_bid_share_mean\":0,\"fallback_rate\":null,\"truncated_rate\":null,\"truncated_recorded\":180,\"scenario_name\":\"Simple Line: 8-Station Fitness Equipment Factory\"}",
+      "toolCalls": 2,
+      "llmCalls": 2,
+      "stopReasons": [
+        "tool_use",
+        "end_turn"
+      ],
+      "tokens": {
+        "input": 8475,
+        "output": 1615
+      }
+    },
+    {
+      "label": "d8a5e11c5a8e2949 M4_CNC (683 breakdowns)",
+      "expectAbstain": false,
+      "abstained": false,
+      "answer": "- Past M4_CNC breakdowns (cycles 58 to 81) were all recovered. Work at cycles 60 and 69 was rerouted to M3_CNC and moved again after 2 and 4 cycles [event:8df90b82-a56a-48a9-9407-8d43c2acff9f] [event:6d3c16ae-1915-40c2-ba1d-0d467820784f].\n- Other cases waited for M4_CNC to return, taking 3 to 4 cycles [event:3eb264d3-fc49-4883-942d-7ff379bbb958] [event:22740975-7695-4318-b13a-d12b97541ba7] [event:5dc382f0-abe1-4bfa-b21f-8c2c07359f96] [event:bd9db360-fbe3-49b3-bfd3-8027caeaec20] [event:0905024a-e67e-4e43-bba3-83476951f905] [event:e583a81f-6339-4115-885c-2d50fb073709].\n- Suggested action: reroute to M3_CNC if it is available. The two reroutes were no slower than waiting, though the sample is small.\n- In each recovery event the floor completed 0 units during the stoppage, so the wait cost output either way.\n- All 180 runs for this scenario are heuristic, with a mean of 23.6 units and plan-done in 23% of runs [run:0f662270-834b-8a64-97de-e0d44582afcf]. There is no AI comparison.\n- The cycle-1 failure is earlier than any recorded M4_CNC breakdown, so this history comes from later in the run.",
+      "citations": [
+        {
+          "kind": "event",
+          "id": "8df90b82-a56a-48a9-9407-8d43c2acff9f"
+        },
+        {
+          "kind": "event",
+          "id": "6d3c16ae-1915-40c2-ba1d-0d467820784f"
+        },
+        {
+          "kind": "event",
+          "id": "3eb264d3-fc49-4883-942d-7ff379bbb958"
+        },
+        {
+          "kind": "event",
+          "id": "22740975-7695-4318-b13a-d12b97541ba7"
+        },
+        {
+          "kind": "event",
+          "id": "5dc382f0-abe1-4bfa-b21f-8c2c07359f96"
+        },
+        {
+          "kind": "event",
+          "id": "bd9db360-fbe3-49b3-bfd3-8027caeaec20"
+        },
+        {
+          "kind": "event",
+          "id": "0905024a-e67e-4e43-bba3-83476951f905"
+        },
+        {
+          "kind": "event",
+          "id": "e583a81f-6339-4115-885c-2d50fb073709"
+        },
+        {
+          "kind": "run",
+          "id": "0f662270-834b-8a64-97de-e0d44582afcf"
+        }
+      ],
+      "unknownCitations": [],
+      "faithfulness": 0.55,
+      "violations": [
+        "The summary refers to a \"cycle-1 failure\" that is earlier than any recorded M4_CNC breakdown. No source chunk mentions a cycle-1 failure.",
+        "The summary says \"this history comes from later in the run\", which is an inference with no support in the sources.",
+        "The claim that the two reroutes were \"no slower than waiting\" is shaky. The cycle-69 reroute took 4 cycles, while 1-step waits took 3, so only a mean comparison or a comparison with the longest waits supports it.",
+        "The suggested action to reroute to M3_CNC is the summary's own recommendation, and the sources do not state it."
+      ],
+      "judgeContext": "How to read event cycles: recorded_at_cycle is when the event was recorded. A recovery or routing_adjustment is recorded when work moved again, and its text names the breakdown cycle (\"the cycle-93 breakdown ... moving again after 3 cycles\" is recorded at cycle 96). A summary that gives the breakdown cycle from the text is correct.\n---\nHow to read run citations: a line starting with \"group\" is a benchmark group (all runs of one provider and model on this scenario) that listed this run among its sample runs. Citing a sample run is how the answer cites that group, so the group's statistics (n, means, shares, rates) count as supported by the citation.\n---\n[event:8df90b82-a56a-48a9-9407-8d43c2acff9f]\nnode=M4_CNC recorded_at_cycle=62 type=recovery mode=heuristic: Work caught at M4_CNC by the cycle-60 breakdown (1 step) rerouted to M3_CNC; moving again after 2 cycles, while the floor completed 0 units.\n---\n[event:6d3c16ae-1915-40c2-ba1d-0d467820784f]\nnode=M4_CNC recorded_at_cycle=73 type=recovery mode=heuristic: Work caught at M4_CNC by the cycle-69 breakdown (1 step) rerouted to M3_CNC; moving again after 4 cycles, while the floor completed 0 units.\n---\n[event:3eb264d3-fc49-4883-942d-7ff379bbb958]\nnode=M4_CNC recorded_at_cycle=61 type=recovery mode=heuristic: Work caught at M4_CNC by the cycle-58 breakdown (1 step) waited for M4_CNC to come back; moving again after 3 cycles, while the floor completed 0 units.\n---\n[event:22740975-7695-4318-b13a-d12b97541ba7]\nnode=M4_CNC recorded_at_cycle=66 type=recovery mode=heuristic: Work caught at M4_CNC by the cycle-63 breakdown (1 step) waited for M4_CNC to come back; moving again after 3 cycles, while the floor completed 0 units.\n---\n[event:5dc382f0-abe1-4bfa-b21f-8c2c07359f96]\nnode=M4_CNC recorded_at_cycle=74 type=recovery mode=heuristic: Work caught at M4_CNC by the cycle-71 breakdown (1 step) waited for M4_CNC to come back; moving again after 3 cycles, while the floor completed 0 units.\n---\n[event:bd9db360-fbe3-49b3-bfd3-8027caeaec20]\nnode=M4_CNC recorded_at_cycle=81 type=recovery mode=heuristic: Work caught at M4_CNC by the cycle-77 breakdown (2 steps) waited for M4_CNC to come back; moving again after 4 cycles, while the floor completed 0 units.\n---\n[event:0905024a-e67e-4e43-bba3-83476951f905]\nnode=M4_CNC recorded_at_cycle=82 type=recovery mode=heuristic: Work caught at M4_CNC by the cycle-78 breakdown (2 steps) waited for M4_CNC to come back; moving again after 4 cycles, while the floor completed 0 units.\n---\n[event:e583a81f-6339-4115-885c-2d50fb073709]\nnode=M4_CNC recorded_at_cycle=84 type=recovery mode=heuristic: Work caught at M4_CNC by the cycle-81 breakdown (1 step) waited for M4_CNC to come back; moving again after 3 cycles, while the floor completed 0 units.\n---\n[run:0f662270-834b-8a64-97de-e0d44582afcf]\nrun {\"id\":\"0f662270-834b-8a64-97de-e0d44582afcf\",\"provider\":\"heuristic\",\"model\":null,\"source\":\"eval\",\"seed\":20,\"breakdown_rate\":0.1,\"units\":21,\"plan_done_cycle\":null,\"cost_usd\":0,\"llm_calls\":0,\"llm_decision_share\":0,\"fallbacks\":0,\"truncated\":0}\ngroup {\"scenario_id\":\"d8a5e11c5a8e2949\",\"provider\":\"heuristic\",\"model\":null,\"n\":180,\"seeds\":20,\"units_mean\":23.572222222222223,\"plan_done_cycle_mean\":94.95238095238095,\"plan_done_share\":0.23333333333333334,\"cost_usd\":0,\"cost_per_unit\":0,\"llm_calls\":0,\"llm_decision_share_mean\":0,\"llm_priced_bid_share_mean\":0,\"fallback_rate\":null,\"truncated_rate\":null,\"truncated_recorded\":180,\"scenario_name\":\"Simple Line: 8-Station Fitness Equipment Factory\"}",
+      "toolCalls": 2,
+      "llmCalls": 2,
+      "stopReasons": [
+        "tool_use",
+        "end_turn"
+      ],
+      "tokens": {
+        "input": 8456,
+        "output": 2211
+      }
+    },
+    {
+      "label": "6514fc6232151a5c M99_NOT_IN_STORE",
+      "expectAbstain": true,
+      "abstained": true,
+      "abstainReason": "no_machine_evidence",
+      "answer": "Not enough evidence in memory to recommend a response to M99_NOT_IN_STORE (breakdown) in scenario 6514fc6232151a5c.",
+      "citations": [],
+      "unknownCitations": [],
+      "faithfulness": null,
+      "violations": [],
+      "judgeContext": null,
+      "toolCalls": 2,
+      "llmCalls": 2,
+      "stopReasons": [
+        "tool_use",
+        "end_turn"
+      ],
+      "tokens": {
+        "input": 6637,
+        "output": 698
+      }
+    }
+  ]
+}

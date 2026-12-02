@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { citedEvidenceContext, summarizeRecommendEval, checkRecommendGates, GROUP_CITATION_NOTE, EVENT_CYCLE_NOTE, type RecommendCaseResult } from '../src/eval/recommendEval.js';
+import { citedEvidenceContext, summarizeRecommendEval, checkRecommendGates, GROUP_CITATION_NOTE, EVENT_CYCLE_NOTE, QUESTION_NOTE, type RecommendCaseResult } from '../src/eval/recommendEval.js';
 
 const EV = '3f1c2b9e-0d7a-4c55-9a1e-6b2f8d4e7a10';
 const RUN = '7f51d3c8-fdf3-8a87-ab31-76b1cd86e2cf';
@@ -13,6 +13,12 @@ describe('citedEvidenceContext', () => {
   it('lists only the cited items, each under its citation; a missing one says so', () => {
     const ctx = citedEvidenceContext([{ kind: 'event', id: EV }, { kind: 'run', id: RUN }], { [`event:${EV}`]: 'node=M1: broke down', 'event:other': 'unused' });
     expect(ctx).toBe(`${EVENT_CYCLE_NOTE}\n---\n[event:${EV}]\nnode=M1: broke down\n---\n[run:${RUN}]\n(not returned by any tool)`);
+  });
+
+  it('puts the failure asked about first, marked as input, with how to judge a suggested action', () => {
+    const ctx = citedEvidenceContext([{ kind: 'event', id: EV }], { [`event:${EV}`]: 'x' }, 'M4_CNC (breakdown) at cycle 1');
+    expect(ctx.startsWith(`${QUESTION_NOTE}\nFAILURE: M4_CNC (breakdown) at cycle 1`)).toBe(true);
+    expect(QUESTION_NOTE).toMatch(/suggested action/);
   });
 
   it('explains recorded_at_cycle only when events are cited', () => {
