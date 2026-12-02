@@ -184,7 +184,7 @@ All request bodies are validated by Zod at the route boundary. Validation failur
 | Method | Endpoint | Description |
 |---|---|---|
 | `POST` | `/ingest` | Ingest an array of `ReasoningEvent[]` — clears recommendation cache |
-| `POST` | `/query` | Semantic search + synthesis |
+| `POST` | `/query` | Retrieval (structured or vector) + synthesis |
 | `POST` | `/runs` | Benchmark rows, one per run (admin) |
 | `GET` | `/health` | Health check |
 
@@ -204,10 +204,17 @@ model (`embedding_cache`) and requests carry 64 texts each, so `embedded` / `cac
   "scenarioId?": "...",
   "nodeId?": "...",
   "eventTypeFilter?": ["machine_failure"],
+  "strategy?": "structured | vector",
   "debug?": false
 }
-→ { "events": [...], "summary": "synthesis", "_debugContext?": "..." }
+→ { "events": [...], "summary": "synthesis", "strategy": "structured", "_debugContext?": "..." }
 ```
+`strategy` defaults to `structured` when a `scenarioId` is given and to `vector` otherwise; `structured`
+without a `scenarioId` is a 400. `structured` filters by the scenario and by what the question names
+(machines, operations, the kind of event), orders by the asked cycle / duration, then by vector distance
+(`src/retrieval/strategies.ts`; recall@5 0.86 vs 0.33 for plain vector, `docs/retrieval-findings.md`).
+`nodeId` and `eventTypeFilter`, when given, replace the hints read from the question. `vector` is plain
+pgvector cosine distance with the same optional filters. `GET /scenarios/:id/summary` takes `?strategy=` too.
 
 **POST /runs** (admin) — one benchmark row per run, as forgeflow-sim's `replayToRows` / eval export
 writes it (roadmap R14 §4.5; contract fixture `tests/fixtures/sim-run-row.json`). Stored in the `runs`
@@ -230,7 +237,7 @@ Honesty columns are required: `llm_decision_share`, `llm_priced_bid_share`, `fal
 | `POST` | `/events` | Ingest a typed audit event (failure, adjustment, recovery) |
 | `POST` | `/audit` | Evaluate mode consistency, returns 0–1 score |
 | `POST` | `/recommend` | RAG recommendation — cached by (scenarioId, machineId, failureType, mode) |
-| `GET` | `/scenarios/:id/summary` | All events + mode comparison for a scenario |
+| `GET` | `/scenarios/:id/summary` | All events + mode comparison for a scenario (`?strategy=structured\|vector`, default structured) |
 
 **POST /events** — `eventType` is required and drives the discriminated union validation:
 ```json

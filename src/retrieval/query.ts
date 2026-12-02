@@ -1,10 +1,11 @@
 import db, { wrapDbError } from '../store/client.js';
 import { embed } from '../ingest/embedder.js';
 import { synthesize, buildContext } from './synthesize.js';
+import { retrieve } from './strategies.js';
 import type { MemoryQuery, MemoryResult, ReasoningEvent } from '../types.js';
 
 // ============================================================
-// Retrieval — similarity search + synthesis
+// Retrieval — structured or vector search + synthesis
 // ============================================================
 
 /**
@@ -22,7 +23,6 @@ interface EventRow {
   metadata: Record<string, unknown> | null;
   run_id: string | null;
   created_at: Date;
-  distance: number;
 }
 
 function rowToEvent(row: EventRow): ReasoningEvent {
@@ -38,54 +38,75 @@ function rowToEvent(row: EventRow): ReasoningEvent {
   };
 }
 
+/** Strategies /query, /recommend and the scenario summary accept (the eval compares more). */
+export const QUERY_STRATEGIES = ['structured', 'vector'] as const;
+export type QueryStrategy = (typeof QUERY_STRATEGIES)[number];
+
 /**
- * Run a similarity search against reasoning_events.
- * Applies optional filters for scenarioId, nodeId, and eventTypeFilter
- * before ranking by cosine distance.
+ * structured when the query names a scenario (docs/retrieval-findings.md: recall@5 0.86 vs 0.33 for
+ * plain vector), vector otherwise: structured needs a scenario to filter on.
+ */
+export function resolveStrategy(query: Pick<MemoryQuery, 'scenarioId' | 'strategy'>): QueryStrategy {
+  const strategy = query.strategy ?? (query.scenarioId != null ? 'structured' : 'vector');
+  if (strategy === 'structured' && query.scenarioId == null) {
+    throw new Error('strategy "structured" needs a scenarioId');
+  }
+  return strategy;
+}
+
+const EF_SEARCH = 400;
+const EVENT_COLUMNS = db`id, scenario_id, node_id, cycle, event_type, mode, content, metadata, run_id, created_at`;
+
+/**
+ * Plain vector search (pgvector cosine distance), with the query's optional scenario / node /
+ * event-type filters. ef_search is raised so a filter doesn't leave fewer rows than asked.
+ */
+async function vectorEvents(query: MemoryQuery, queryEmbedding: number[]): Promise<EventRow[]> {
+  return db.begin(async (tx) => {
+    await tx.unsafe(`SET LOCAL hnsw.ef_search = ${EF_SEARCH}`);
+    return tx<EventRow[]>`
+      SELECT ${EVENT_COLUMNS}
+      FROM reasoning_events
+      WHERE embedding IS NOT NULL
+        ${query.scenarioId != null ? tx`AND scenario_id = ${query.scenarioId}` : tx``}
+        ${query.nodeId != null ? tx`AND node_id = ${query.nodeId}` : tx``}
+        ${query.eventTypeFilter?.length ? tx`AND event_type = ANY(${query.eventTypeFilter})` : tx``}
+      ORDER BY embedding <=> ${JSON.stringify(queryEmbedding)}::vector
+      LIMIT ${query.topK}
+    `;
+  }) as Promise<EventRow[]>;
+}
+
+/** Structured retrieval (strategies.ts), then the full rows, in its order. */
+async function structuredEvents(query: MemoryQuery, queryEmbedding: number[]): Promise<EventRow[]> {
+  const ranked = await retrieve('structured', {
+    text: query.context,
+    embedding: queryEmbedding,
+    scenarioId: query.scenarioId!,
+    ...(query.nodeId != null ? { nodeIds: [query.nodeId] } : {}),
+    ...(query.eventTypeFilter?.length ? { eventTypes: query.eventTypeFilter } : {}),
+  }, query.topK);
+  if (!ranked.length) return [];
+  const ids = ranked.map(r => r.id);
+  const rows = await db<EventRow[]>`SELECT ${EVENT_COLUMNS} FROM reasoning_events WHERE id = ANY(${ids}::uuid[])`;
+  const byId = new Map(rows.map(r => [String(r.id), r]));
+  return ids.map(id => byId.get(id)).filter((r): r is EventRow => r != null);
+}
+
+/**
+ * Retrieve the events for a question and synthesize an answer from them.
+ * Strategy: resolveStrategy (structured when a scenarioId is given, vector otherwise; `strategy`
+ * overrides). Optional filters: scenarioId, nodeId, eventTypeFilter.
  */
 export async function queryMemory(query: MemoryQuery): Promise<MemoryResult> {
+  const strategy = resolveStrategy(query);
   const queryEmbedding = await embed(query.context);
-
-  // Build filter clauses dynamically.
-  // postgres.js tagged templates handle parameterisation safely.
-  const scenarioFilter =
-    query.scenarioId != null
-      ? db`AND scenario_id = ${query.scenarioId}`
-      : db``;
-
-  const nodeFilter =
-    query.nodeId != null
-      ? db`AND node_id = ${query.nodeId}`
-      : db``;
-
-  const typeFilter =
-    query.eventTypeFilter && query.eventTypeFilter.length > 0
-      ? db`AND event_type = ANY(${query.eventTypeFilter})`
-      : db``;
 
   let rows: EventRow[];
   try {
-    rows = await db<EventRow[]>`
-      SELECT
-        id,
-        scenario_id,
-        node_id,
-        cycle,
-        event_type,
-        mode,
-        content,
-        metadata,
-        run_id,
-        created_at,
-        embedding <=> ${JSON.stringify(queryEmbedding)}::vector AS distance
-      FROM reasoning_events
-      WHERE embedding IS NOT NULL
-      ${scenarioFilter}
-      ${nodeFilter}
-      ${typeFilter}
-      ORDER BY distance ASC
-      LIMIT ${query.topK}
-    `;
+    rows = strategy === 'structured'
+      ? await structuredEvents(query, queryEmbedding)
+      : await vectorEvents(query, queryEmbedding);
   } catch (err) {
     wrapDbError(err);
   }
@@ -93,7 +114,7 @@ export async function queryMemory(query: MemoryQuery): Promise<MemoryResult> {
   const events = rows.map(rowToEvent);
   const summary = await synthesize(query.context, events);
 
-  const result: import('../types.js').MemoryResult = { events, summary };
+  const result: MemoryResult = { events, summary, strategy };
   if (query.debug) {
     result._debugContext = buildContext(events);
   }

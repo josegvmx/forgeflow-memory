@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { ScenarioIdSchema } from '../../audit/scenarioId.js';
 import { EVENT_TYPES } from '../../types.js';
 import { looksLikePromptInjection, OFF_TOPIC_REPLY } from '../../prompts/synthesize.js';
-import { queryMemory } from '../../retrieval/query.js';
+import { queryMemory, QUERY_STRATEGIES } from '../../retrieval/query.js';
 
 const queryRoute = new Hono();
 
@@ -20,12 +20,17 @@ const QueryBody = z.object({
   nodeId:          Identifier.optional(),
   eventTypeFilter: z.array(EventTypeEnum).optional(),
   debug:           z.boolean().optional(),
+  strategy:        z.enum(QUERY_STRATEGIES).optional(),
+}).refine(q => q.strategy !== 'structured' || q.scenarioId != null, {
+  message: 'strategy "structured" needs a scenarioId',
+  path: ['strategy'],
 });
 
 /**
  * POST /query
- * Body: { scenarioId?, nodeId?, context, topK, eventTypeFilter? }
- * Response: { events: ReasoningEvent[], summary: string }
+ * Body: { scenarioId?, nodeId?, context, topK, eventTypeFilter?, strategy? }
+ *   strategy: 'structured' (default with a scenarioId) | 'vector' (default without one)
+ * Response: { events: ReasoningEvent[], summary: string, strategy }
  */
 queryRoute.post('/', async (c) => {
   const raw = await c.req.json().catch(() => null);
@@ -33,14 +38,14 @@ queryRoute.post('/', async (c) => {
   if (!result.success) {
     return c.json({ error: result.error.flatten() }, 400);
   }
-  const { context, topK, scenarioId, nodeId, eventTypeFilter, debug } = result.data;
+  const { context, topK, scenarioId, nodeId, eventTypeFilter, debug, strategy } = result.data;
 
   // Obvious jailbreak attempts get the fixed refusal without any API spend.
   if (looksLikePromptInjection(context)) {
     return c.json({ events: [], summary: OFF_TOPIC_REPLY });
   }
 
-  const query = { context, topK, scenarioId, nodeId, eventTypeFilter, debug };
+  const query = { context, topK, scenarioId, nodeId, eventTypeFilter, debug, strategy };
 
   try {
     const result = await queryMemory(query);

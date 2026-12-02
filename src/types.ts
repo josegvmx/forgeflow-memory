@@ -31,6 +31,11 @@ export interface MemoryQuery {
    * passed to the LLM. Used by the eval pipeline to run faithfulness checks.
    */
   debug?: boolean;
+  /**
+   * 'structured' (default when scenarioId is given) or 'vector' (default otherwise).
+   * 'structured' without a scenarioId is an error. See retrieval/query.ts resolveStrategy.
+   */
+  strategy?: 'structured' | 'vector';
 }
 
 export interface MemoryResult {
@@ -42,4 +47,6 @@ export interface MemoryResult {
    * Contains the formatted context string sent to the synthesis LLM.
    */
   _debugContext?: string;
+  /** The strategy that retrieved `events`. */
+  strategy?: 'structured' | 'vector';
 }

@@ -27,6 +27,7 @@ vi.mock('../src/store/recommendationCache.js', () => ({
 
 vi.mock('../src/retrieval/query.js', () => ({
   queryMemory: mockQueryMemory,
+  QUERY_STRATEGIES: ['structured', 'vector'],
 }));
 
 vi.mock('../src/audit/events.js', () => ({
@@ -219,6 +220,31 @@ describe('POST /query', () => {
     expect(body.summary).toBe('All good.');
   });
 
+  it('passes strategy through to retrieval', async () => {
+    mockQueryMemory.mockResolvedValue({ events: [], summary: 'ok', strategy: 'vector' });
+    const res = await post('/query', { context: 'q', topK: 5, scenarioId: SIM_SCENARIO_ID, strategy: 'vector' });
+    expect(res.status).toBe(200);
+    expect(mockQueryMemory.mock.calls[0]![0]).toMatchObject({ scenarioId: SIM_SCENARIO_ID, strategy: 'vector' });
+    expect((await res.json() as { strategy: string }).strategy).toBe('vector');
+  });
+
+  it('leaves strategy unset when not given (queryMemory picks the default)', async () => {
+    mockQueryMemory.mockResolvedValue({ events: [], summary: 'ok', strategy: 'structured' });
+    await post('/query', { context: 'q', topK: 5, scenarioId: SIM_SCENARIO_ID });
+    expect(mockQueryMemory.mock.calls[0]![0].strategy).toBeUndefined();
+  });
+
+  it('returns 400 for strategy "structured" without a scenarioId', async () => {
+    const res = await post('/query', { context: 'q', topK: 5, strategy: 'structured' });
+    expect(res.status).toBe(400);
+    expect(mockQueryMemory).not.toHaveBeenCalled();
+  });
+
+  it('returns 400 for a strategy /query does not offer', async () => {
+    const res = await post('/query', { context: 'q', topK: 5, scenarioId: SIM_SCENARIO_ID, strategy: 'hybrid' });
+    expect(res.status).toBe(400);
+  });
+
   // NOTE: testing the 500 path via mockRejectedValue on a direct `await` causes
   // Vitest's unhandledRejection guard to fire before the route try/catch attaches.
   // The 500 path is indirectly covered by the GET /summary test below which uses
@@ -383,6 +409,30 @@ describe('GET /scenarios/:scenarioId/summary', () => {
     expect(body.scenarioId).toBe('scenario_abc');
     expect(body.modeComparison).toBe('AI wins.');
     expect(Array.isArray(body.failures)).toBe(true);
+  });
+
+  it('uses the default strategy unless ?strategy= is given, and reports it', async () => {
+    mockQueryMemory.mockResolvedValue({ events: [], summary: 'ok', strategy: 'structured' });
+    mockCompareModesForScenario.mockResolvedValue('AI wins.');
+    const res = await get('/scenarios/scenario_abc/summary');
+    expect(mockQueryMemory.mock.calls.every(c => c[0].strategy === undefined)).toBe(true);
+    expect((await res.json() as { strategy: string }).strategy).toBe('structured');
+  });
+
+  it('passes ?strategy=vector to every retrieval and the mode comparison', async () => {
+    mockQueryMemory.mockResolvedValue({ events: [], summary: 'ok', strategy: 'vector' });
+    mockCompareModesForScenario.mockResolvedValue('AI wins.');
+    const res = await get('/scenarios/scenario_abc/summary?strategy=vector');
+    expect(res.status).toBe(200);
+    expect(mockQueryMemory).toHaveBeenCalledTimes(3);
+    expect(mockQueryMemory.mock.calls.every(c => c[0].strategy === 'vector')).toBe(true);
+    expect(mockCompareModesForScenario).toHaveBeenCalledWith('scenario_abc', 'vector');
+  });
+
+  it('returns 400 for an unknown ?strategy=', async () => {
+    const res = await get('/scenarios/scenario_abc/summary?strategy=hybrid');
+    expect(res.status).toBe(400);
+    expect(mockQueryMemory).not.toHaveBeenCalled();
   });
 
   it('returns 500 when queryMemory throws', async () => {

@@ -20,12 +20,12 @@ definitions: `src/eval/retrievalMetrics.ts`.
 
 | strategy | recall@5 | MRR@10 | specific | operator | vague |
 |---|---|---|---|---|---|
-| vector (what `/query` does today) | 0.33 | 0.35 | 0.54 | 0.09 | 0.06 |
+| vector (`/query` without a scenario) | 0.33 | 0.35 | 0.54 | 0.09 | 0.06 |
 | fulltext (any word, `content_tsv`) | 0.14 | 0.19 | 0.17 | 0.14 | 0.06 |
 | hybrid (vector + full text, RRF) | 0.28 | 0.38 | 0.44 | 0.07 | 0.09 |
 | vector + scenario filter | 0.57 | 0.58 | 0.79 | 0.31 | 0.31 |
 | hybrid + scenario filter | 0.52 | 0.57 | 0.68 | 0.41 | 0.17 |
-| **structured** (hints read from the question) | **0.86** | **0.85** | **0.97** | **0.93** | 0.33 |
+| **structured** (hints read from the question; `/query` with a scenario) | **0.86** | **0.85** | **0.97** | **0.93** | 0.33 |
 
 The first run (2026-11-24) called the simple scenario "Simple Bike Line" in 38 questions; with its real
 name ("Simple Line") every vector-based strategy rose (vector 0.26 → 0.33, vector + scenario 0.51 → 0.57,
@@ -80,6 +80,8 @@ DATABASE_URL=<store with the sim export> npm run eval:gate
 
 Last run (Railway, 2026-11-30): passed — structured recall@5 0.86 / MRR 0.85, vector+scenario 0.57.
 
-## Next (phase 4)
-`/query` still uses plain vector search (the weakest row above). Candidates: scenario filter by default,
-`structured` hints when the question names machines or cycles, exact search within a scenario.
+## In use (phase 4, step 1)
+`/query`, the scenario summary and `/recommend` (when scoped to a scenario) use `structured` whenever a
+scenarioId is given, plain vector otherwise; `strategy: "vector"` keeps plain vector available. The caller's
+`nodeId` / `eventTypeFilter` replace the matching hints. Plain vector now raises `hnsw.ef_search` too, so a
+filter no longer leaves fewer rows than asked. Still open: exact (non-HNSW) search within a scenario (finding 5).
