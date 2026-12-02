@@ -259,13 +259,18 @@
 <div id="root"></div>
 
 <script type="text/babel">
-const { useState, useCallback } = React;
+const { useState, useCallback, useEffect } = React;
 
 const EVENT_TYPES = ['decision', 'coalition', 'routing_adjustment', 'recovery'];
-const MACHINES    = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7'];
 // Must match the failureType enum accepted by POST /recommend.
 const FAILURE_TYPES = ['breakdown', 'maintenance', 'capacity_reduction'];
 const DEMO_SCENARIO = 'scenario_demo_001';
+
+// Sim machine ids are machine + station: "M6_SURF" is shown as "M6-SURF". Other ids are shown as they are.
+function machineLabel(id) {
+  const m = /^([A-Za-z]+\d+)_(.+)$/.exec(id);
+  return m ? `${m[1]}-${m[2]}` : id;
+}
 
 // Each suggestion was checked against the demo data: it should retrieve
 // distinct, relevant events and produce a substantive answer.
@@ -611,7 +616,11 @@ function SummaryTab() {
 
 // ── RecommendTab ───────────────────────────────────────────────
 function RecommendTab() {
-  const [machineId, setMachineId]       = useState('M6');
+  // Sim scenarios (from GET /runs) and the machines with recorded breakdowns in the chosen one.
+  const [scenarios, setScenarios]       = useState([]);
+  const [scenarioId, setScenarioId]     = useState('');
+  const [machines, setMachines]         = useState([]);
+  const [machineId, setMachineId]       = useState('');
   const [failureType, setFailureType]   = useState('breakdown');
   const [mode, setMode]                 = useState('heuristic');
   const [skipCache, setSkipCache]       = useState(false);
@@ -619,11 +628,44 @@ function RecommendTab() {
   const [result, setResult]             = useState(null);
   const [error, setError]               = useState(null);
 
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch('/runs?limit=0');
+        if (!res.ok) throw new Error(await apiErrorMessage(res));
+        const byId = new Map();
+        for (const g of (await res.json()).groups) byId.set(g.scenario_id, g.scenario_name);
+        const list = [...byId].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+        setScenarios(list);
+        if (list.length) setScenarioId(list[0].id);
+      } catch (e) {
+        setError(`Couldn't load scenarios: ${e.message}`);
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (!scenarioId) return;
+    setMachines([]); setMachineId(''); setResult(null);
+    (async () => {
+      try {
+        const res = await fetch(`/scenarios/${encodeURIComponent(scenarioId)}/machines`);
+        if (!res.ok) throw new Error(await apiErrorMessage(res));
+        const list = (await res.json()).machines;
+        setMachines(list);
+        if (list.length) setMachineId(list[0].machineId);
+      } catch (e) {
+        setError(`Couldn't load machines: ${e.message}`);
+      }
+    })();
+  }, [scenarioId]);
+
   const submit = async () => {
+    if (!scenarioId || !machineId) return;
     setLoading(true); setError(null); setResult(null);
     try {
       const failure = {
-        scenarioId: DEMO_SCENARIO,
+        scenarioId,
         nodeId: machineId,
         cycle: 50,
         eventType: 'machine_failure',
@@ -633,7 +675,7 @@ function RecommendTab() {
           machineId,
           failureType,
           affectedCapacity: 60,
-          affectedProducts: ['P_ALPHA'],
+          affectedProducts: [],
         },
       };
       const res = await fetch('/recommend', {
@@ -655,9 +697,21 @@ function RecommendTab() {
       <div className="card">
         <div className="row">
           <div className="form-group">
+            <label>Scenario</label>
+            <select value={scenarioId} onChange={e => setScenarioId(e.target.value)}>
+              {scenarios.length === 0 && <option value="">Loading…</option>}
+              {scenarios.map(sc => <option key={sc.id} value={sc.id}>{sc.name}</option>)}
+            </select>
+          </div>
+          <div className="form-group">
             <label>Machine</label>
-            <select value={machineId} onChange={e => setMachineId(e.target.value)}>
-              {MACHINES.map(m => <option key={m} value={m}>{m}</option>)}
+            <select value={machineId} onChange={e => setMachineId(e.target.value)} disabled={!machines.length}>
+              {machines.length === 0 && <option value="">{scenarioId ? 'Loading…' : '—'}</option>}
+              {machines.map(m => (
+                <option key={m.machineId} value={m.machineId}>
+                  {machineLabel(m.machineId)} · {m.breakdowns} breakdowns
+                </option>
+              ))}
             </select>
           </div>
           <div className="form-group">
@@ -688,7 +742,7 @@ function RecommendTab() {
           </label>
         </div>
 
-        <button className="btn btn-primary" onClick={submit} disabled={loading}>
+        <button className="btn btn-primary" onClick={submit} disabled={loading || !machineId}>
           {loading && <span className="spinner" />}
           {loading ? 'Generating…' : 'Get recommendation'}
         </button>
