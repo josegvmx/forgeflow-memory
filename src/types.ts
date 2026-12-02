@@ -38,6 +38,8 @@ export interface MemoryQuery {
    * 'structured' without a scenarioId is an error. See retrieval/query.ts resolveStrategy.
    */
   strategy?: 'structured' | 'vector';
+  /** Only events about this machine (node, metadata or text names it). See StrategyQuery.aboutMachine. */
+  aboutMachine?: string;
 }
 
 export interface MemoryResult {

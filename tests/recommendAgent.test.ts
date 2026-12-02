@@ -235,6 +235,37 @@ describe('runRecommendAgent — abstaining', () => {
     expect((await runRecommendAgent(failure, { client })).abstainReason).toBe('no_machine_evidence');
   });
 
+  it('answers for the demo archive, where nodes are agent roles and the machine is named in the text', async () => {
+    // Real shape from data/demo-archive.json (scenario_demo_001): node "transportation", machine in content.
+    const demo = { id: EV1, scenarioId: 'scenario_demo_001', nodeId: 'transportation', cycle: 51, eventType: 'routing_adjustment', mode: 'heuristic',
+      content: 'Heuristic selection (IDLE/Shortest Queue).\nRouted P_ALPHA to M6 (heuristic)',
+      metadata: { productIds: ['P_ALPHA'], bottleneckMachineId: 'M1', heuristicDecision: 'ROUTED_BY_QUEUE_DEPTH' } };
+    mockSearchEvents.mockResolvedValue({ events: [demo], strategy: 'structured' });
+    const client = scriptedClient([{ tools: [search()] }, { text: `Work was routed to M6 before [event:${EV1}].` }]);
+    const r = await runRecommendAgent({ ...failure, scenarioId: 'scenario_demo_001', nodeId: 'M6', metadata: { ...failure.metadata, machineId: 'M6' } }, { client });
+    expect(r.abstained).toBe(false);
+  });
+
+  it('searches again without the node filter when it finds nothing, and says so', async () => {
+    const demo = { id: EV1, scenarioId: 'scenario_demo_001', nodeId: 'transportation', cycle: 51, eventType: 'routing_adjustment', mode: 'heuristic',
+      content: 'Routed P_ALPHA to M6 (heuristic)' };
+    mockSearchEvents.mockResolvedValueOnce({ events: [], strategy: 'structured' }).mockResolvedValueOnce({ events: [demo], strategy: 'structured' });
+    const client = scriptedClient([{ tools: [search({ question: 'past breakdowns', nodeId: 'M6' })] }, { text: `Routed to M6 [event:${EV1}].` }]);
+    const r = await runRecommendAgent({ ...failure, scenarioId: 'scenario_demo_001', nodeId: 'M6', metadata: { ...failure.metadata, machineId: 'M6' } }, { client });
+    expect(mockSearchEvents).toHaveBeenCalledTimes(2);
+    expect(mockSearchEvents.mock.calls[1]![0]).not.toHaveProperty('nodeId');
+    expect(mockSearchEvents.mock.calls[1]![0]).toMatchObject({ aboutMachine: 'M6', context: 'past breakdowns' });
+    expect(JSON.parse(toolResults(client, 1)[0].content).note).toMatch(/No events are stored under node M6/);
+    expect(r.abstained).toBe(false);
+  });
+
+  it('does not search again when the node filter found events', async () => {
+    const client = scriptedClient([{ tools: [search({ nodeId: 'M2_WELD' })] }, { text: `x [event:${EV1}]` }]);
+    await runRecommendAgent(failure, { client });
+    expect(mockSearchEvents).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(toolResults(client, 1)[0].content)).not.toHaveProperty('note');
+  });
+
   it('counts events of the machine id when the node id differs', async () => {
     const byMachine = { ...event(EV1, 10), nodeId: 'M2_WELD' };
     mockSearchEvents.mockResolvedValue({ events: [byMachine], strategy: 'structured' });

@@ -19,7 +19,8 @@ import type { MachineFailureEvent } from '../audit/events.js';
 // The model searches with tools (search_events, query_runs) and answers with citations. The server:
 //   - runs at most MAX_TOOL_ROUNDS rounds of tool calls, then expects an answer;
 //   - abstains when no tool returned anything citable, when no returned event is about the failed
-//     machine itself (other machines' history is not evidence for this one), or when the model says
+//     machine itself (tools.ts isAboutMachine: its node, its metadata or its text names the machine;
+//     other machines' history is not evidence for this one), or when the model says
 //     INSUFFICIENT_EVIDENCE;
 //   - accepts the answer only if it cites ≥ 1 item and every citation is an id a tool returned in this
 //     request, none left unclosed, and the answer wasn't cut off (max_tokens); otherwise the model gets

@@ -300,7 +300,10 @@ under 150 words, citing each claim as `[event:<id>]` or `[run:<id>]`. The server
   request, none is left unclosed, and the answer wasn't cut off at the output limit; otherwise the model gets
   one repair turn, then the request abstains;
 - abstains when no tool returned anything citable, when no returned event is about the failed machine itself
-  (other machines' history isn't evidence for this one), or when the model says it lacks evidence. An abstention is a
+  (stored under it, or naming it in metadata or as a whole token in the text, as the older demo archives do;
+  other machines' history isn't evidence for this one), or when the model says it lacks evidence.
+  When `search_events` filters by a node that has no events (demo archives store agent roles as nodes),
+  it searches again for events that name the machine and tells the model so. An abstention is a
   fixed sentence (`"abstained": true`, no citations), never the model's text, and is not cached;
 - validates every tool input (strict schemas, capped sizes) and, with `scopeToScenario: true`, refuses tool
   calls that name another scenario.
