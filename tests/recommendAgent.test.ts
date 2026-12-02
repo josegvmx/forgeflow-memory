@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type { Message } from '@anthropic-ai/sdk/resources/messages';
 import type { MachineFailureEvent } from '../src/audit/events.js';
 
 // Agentic /recommend (R14 phase 4, step 3): a scripted model plays the turns; the store is mocked.
@@ -34,15 +35,17 @@ function scriptedClient(turns: Turn[]) {
   return {
     calls,
     messages: {
-      create: vi.fn(async (params: any) => {
+      create: vi.fn(async (params: any): Promise<Message> => {
         calls.push(structuredClone(params));
         const t = turns[n++];
         if (!t) throw new Error(`model called ${n} times; script has ${turns.length} turns`);
         const content: any[] = [];
         if (t.text !== undefined) content.push({ type: 'text', text: t.text });
         (t.tools ?? []).forEach((u, i) => content.push({ type: 'tool_use', id: `tu_${n}_${i}`, name: u.name, input: u.input }));
+        // Shaped like the SDK's Message; the stop reason may be one the installed SDK's type doesn't list yet.
         return { id: `msg_${n}`, type: 'message', role: 'assistant', model: params.model, content,
-          stop_reason: t.stop ?? (t.tools?.length ? 'tool_use' : 'end_turn'), stop_sequence: null, usage: { input_tokens: 100, output_tokens: 20 } };
+          stop_reason: t.stop ?? (t.tools?.length ? 'tool_use' : 'end_turn'), stop_sequence: null,
+          usage: { input_tokens: 100, output_tokens: 20 } } as Message;
       }),
     },
   };
