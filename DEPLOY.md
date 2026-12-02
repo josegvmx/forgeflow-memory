@@ -49,6 +49,8 @@ In your Railway app service → **Variables** tab, add:
 | `RECOMMEND_MODEL` | *(optional)* model for the agentic `/recommend`; default `claude-haiku-5-5` |
 | `PORT` | `3001` |
 | `ADMIN_TOKEN` | *(optional)* leave unset so `/ingest`, `/events` and `/audit` stay disabled; set a long random value (`openssl rand -hex 32`) only if you need to write to the live DB |
+| `MCP_TOKEN` | *(optional)* enables the MCP server at `/mcp`; a long random value (`openssl rand -hex 32`), different from `ADMIN_TOKEN`. Unset = `/mcp` disabled |
+| `MCP_LLM_DAILY_LIMIT` | *(optional)* LLM calls MCP tools may make per day; default `100` |
 
 > Use `${{Postgres.DATABASE_PRIVATE_URL}}` (Railway variable reference syntax) so it updates automatically if credentials rotate.
 

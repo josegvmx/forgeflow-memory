@@ -115,3 +115,28 @@ export function rateLimit(opts: RateLimitOptions = {}) {
     await next();
   };
 }
+
+/**
+ * A fixed-window counter for spending that isn't one HTTP request each — the MCP tools that call
+ * the LLM share one budget, while /mcp also carries cheap traffic (initialize, tools/list, reads).
+ */
+export interface Budget {
+  /** Spend one unit; false (nothing spent) when the window's units are used up. */
+  take(): boolean;
+  /** When the current window ends (epoch ms). */
+  resetsAt(): number;
+}
+
+export function createBudget(limit: number, windowMs = 86_400_000): Budget {
+  let entry: WindowEntry = { count: 0, resetAt: Date.now() + windowMs };
+  const roll = () => { if (Date.now() > entry.resetAt) entry = { count: 0, resetAt: Date.now() + windowMs }; };
+  return {
+    take() {
+      roll();
+      if (entry.count >= limit) return false;
+      entry = { ...entry, count: entry.count + 1 };
+      return true;
+    },
+    resetsAt() { roll(); return entry.resetAt; },
+  };
+}
