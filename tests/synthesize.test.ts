@@ -72,9 +72,14 @@ describe('synthesize — Anthropic provider (default)', () => {
     expect(call.model).toContain('haiku');
   });
 
-  it('throws when Anthropic returns non-text block', async () => {
+  it('throws when Anthropic returns no text block', async () => {
     mockCreate.mockResolvedValue({ content: [{ type: 'tool_use', id: 'x' }] });
-    await expect(synthesize('q', [event])).rejects.toThrow('Unexpected response type');
+    await expect(synthesize('q', [event])).rejects.toThrow('No text in the synthesis reply');
+  });
+
+  it('reads the answer when a reasoning block comes first', async () => {
+    mockCreate.mockResolvedValue({ content: [{ type: 'thinking', thinking: '...' }, { type: 'text', text: 'M1 failed at cycle 5.' }] });
+    await expect(synthesize('q', [event])).resolves.toBe('M1 failed at cycle 5.');
   });
 });
 

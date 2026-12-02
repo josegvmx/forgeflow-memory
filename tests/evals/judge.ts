@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { JUDGE_PROMPT, buildJudgePrompt } from '../../src/prompts/judge.js';
+import { messageText, jsonFromText } from '../../src/lib/messageText.js';
 
 // ============================================================
 // Faithfulness Judge
@@ -28,20 +29,17 @@ async function judgeWithAnthropic(context: string, summary: string): Promise<Jud
   const client = new Anthropic();
   const message = await client.messages.create({
     model:      process.env.JUDGE_MODEL ?? 'claude-haiku-4-5-20251001',
-    max_tokens: 512,
+    // Room for models that reason before answering; the JSON verdict itself is short.
+    max_tokens: 4096,
     system:     JUDGE_PROMPT,
     messages:   [{ role: 'user', content: buildJudgePrompt(context, summary) }],
   });
 
-  const block = message.content[0];
-  if (block.type !== 'text') throw new Error('Unexpected response type from judge LLM');
-
-  const raw = block.text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-
+  const text = messageText(message, 'judge');
   try {
-    return JSON.parse(raw) as JudgeResult;
+    return JSON.parse(jsonFromText(text)) as JudgeResult;
   } catch {
-    throw new Error(`Judge LLM returned invalid JSON:\n${block.text}`);
+    throw new Error(`Judge LLM returned invalid JSON (stop_reason ${message.stop_reason}):\n${text}`);
   }
 }
 
