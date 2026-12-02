@@ -23,6 +23,8 @@ export interface RecommendCaseResult {
   /** Judge score 0–1 over the cited evidence; null when abstained (not judged). */
   faithfulness: number | null;
   violations: string[];
+  /** Exactly what the judge saw as sources (null when abstained), so a violation can be checked by hand. */
+  judgeContext: string | null;
   toolCalls: number;
   llmCalls: number;
   /** stop_reason of each model call (max_tokens there explains a cut-off answer). */
@@ -62,11 +64,18 @@ export const GROUP_CITATION_NOTE =
   'on this scenario) that listed this run among its sample runs. Citing a sample run is how the answer cites that ' +
   "group, so the group's statistics (n, means, shares, rates) count as supported by the citation.";
 
+/** Told to the judge whenever events are cited: the stored cycle is not always the incident's cycle. */
+export const EVENT_CYCLE_NOTE =
+  'How to read event cycles: recorded_at_cycle is when the event was recorded. A recovery or routing_adjustment is ' +
+  'recorded when work moved again, and its text names the breakdown cycle ("the cycle-93 breakdown ... moving again ' +
+  'after 3 cycles" is recorded at cycle 96). A summary that gives the breakdown cycle from the text is correct.';
+
 /** The judge's source block: the cited items only, each under its citation. */
 export function citedEvidenceContext(citations: Citation[], evidence: Record<string, string>): string {
   const blocks = citations.map(c => `[${c.kind}:${c.id}]\n${evidence[`${c.kind}:${c.id}`] ?? '(not returned by any tool)'}`);
   const hasGroup = citations.some(c => c.kind === 'run' && (evidence[`run:${c.id}`] ?? '').split('\n').some(l => l.startsWith('group ')));
-  return [...(hasGroup ? [GROUP_CITATION_NOTE] : []), ...blocks].join('\n---\n');
+  const hasEvent = citations.some(c => c.kind === 'event');
+  return [...(hasEvent ? [EVENT_CYCLE_NOTE] : []), ...(hasGroup ? [GROUP_CITATION_NOTE] : []), ...blocks].join('\n---\n');
 }
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);

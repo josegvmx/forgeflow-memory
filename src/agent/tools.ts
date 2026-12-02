@@ -39,7 +39,8 @@ export const TOOLS: Tool[] = [
     name: 'search_events',
     description: 'Search past simulation events (machine failures, routing adjustments, recoveries, disruptions, decisions). ' +
       'Defaults to the failure\'s scenario. Name machine ids, operations and cycles in the question: they narrow the search. ' +
-      'Returns events with ids to cite as [event:<id>].',
+      'Returns events with ids to cite as [event:<id>]. recordedAtCycle is when an event was recorded: a recovery or a reroute ' +
+      'is recorded when work moved again, and its content names the breakdown cycle (use the content for cycle numbers).',
     input_schema: {
       type: 'object',
       properties: {
@@ -118,8 +119,8 @@ async function runSearchEvents(id: string, raw: unknown, ctx: ToolContext): Prom
   const items = events.filter(e => e.id).map(e => {
     if (ctx.machineIds.has(e.nodeId)) ctx.machineEvents++;
     const content = oneLine(e.content, MAX_CONTENT_CHARS);
-    ctx.evidence.add('event', e.id!, `node=${e.nodeId} cycle=${e.cycle} type=${e.eventType} mode=${e.mode}: ${content}`);
-    return { id: e.id, node: e.nodeId, cycle: e.cycle, type: e.eventType, mode: e.mode, ...(e.runId ? { runId: e.runId } : {}), content };
+    ctx.evidence.add('event', e.id!, `node=${e.nodeId} recorded_at_cycle=${e.cycle} type=${e.eventType} mode=${e.mode}: ${content}`);
+    return { id: e.id, node: e.nodeId, recordedAtCycle: e.cycle, type: e.eventType, mode: e.mode, ...(e.runId ? { runId: e.runId } : {}), content };
   });
   return result(id, { scenarioId, strategy, count: items.length, events: items });
 }

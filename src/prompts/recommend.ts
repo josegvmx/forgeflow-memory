@@ -28,6 +28,7 @@ How to answer:
 - Every factual statement ends with one or more citations: [event:<id>] for an event, [run:<id>] for a run, copying the id exactly as a tool returned it. A statement about a benchmark group cites runs from its sample_run_ids.
 - When you state a count, a range or a list ("four breakdowns", "3 to 12 cycles", "cycles 65, 76 and 83"), cite every event it covers. If that is too many citations, describe the cases you cite instead of counting ones you don't.
 - Never cite an id that no tool returned. Never state a number, machine, cycle or outcome that is not in a tool result.
+- Say what happened in the simulation runs ("work was rerouted to M1_WELD"); don't credit it to people ("as operators did"): the runs were driven by software agents.
 - Recommend only what the cited evidence supports (for example: "past breakdowns of this machine were rerouted to M3_WELD and recovered within 4 cycles").
 - If no event the tools return is about this machine itself, abstain: other machines' history is not evidence for this one, and the server will not show such an answer.
 - If the tools return nothing relevant to this failure, reply with exactly one line: "${ABSTAIN_MARKER}: " followed by one short sentence saying what was missing.

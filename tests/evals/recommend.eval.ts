@@ -23,7 +23,8 @@ import type { MachineFailureEvent } from '../../src/audit/events.js';
 //   - the judge scores each answer against the items it CITES only,
 //   - a machine that isn't in the store must get an abstention.
 // Gates: tests/evals/fixtures/recommend-gates.json. Needs an embedding key and ANTHROPIC_API_KEY;
-// skips (reported, never passed) without them. RECOMMEND_EVAL_OUT=<file.json> writes the report.
+// skips (reported, never passed) without them. RECOMMEND_EVAL_OUT=<file.json> writes the report;
+// JUDGE_MODEL=<model> swaps the judge (default claude-haiku-4-5).
 // ============================================================
 
 const gatesFile: { gates: RecommendGates } = JSON.parse(readFileSync(new URL('./fixtures/recommend-gates.json', import.meta.url), 'utf8'));
@@ -52,8 +53,10 @@ async function runCase(label: string, failure: MachineFailureEvent, expectAbstai
 
   let faithfulness: number | null = null;
   let violations: string[] = [];
+  let judgeContext: string | null = null;
   if (!r.abstained) {
-    const judged = await judgeRelevance(citedEvidenceContext(citations, evidenceMap), r.recommendation);
+    judgeContext = citedEvidenceContext(citations, evidenceMap);
+    const judged = await judgeRelevance(judgeContext, r.recommendation);
     faithfulness = judged.score;
     violations = judged.violations;
   }
@@ -61,7 +64,7 @@ async function runCase(label: string, failure: MachineFailureEvent, expectAbstai
   return {
     label, expectAbstain, abstained: r.abstained ?? false,
     ...(r.debug?.abstainReason ? { abstainReason: r.debug.abstainReason } : {}),
-    answer: r.recommendation, citations, unknownCitations, faithfulness, violations,
+    answer: r.recommendation, citations, unknownCitations, faithfulness, violations, judgeContext,
     toolCalls: r.debug?.toolCalls.length ?? 0, llmCalls: usage.calls, stopReasons: r.debug?.stopReasons ?? [],
     tokens: { input: usage.input_tokens, output: usage.output_tokens },
   };
@@ -103,7 +106,7 @@ beforeAll(async () => {
   console.log('[recommend] summary', JSON.stringify(summary, null, 2));
   for (const r of results.filter(x => x.violations.length)) console.log(`[recommend] ${r.label} violations:\n  - ${r.violations.join('\n  - ')}`);
   if (process.env.RECOMMEND_EVAL_OUT) {
-    writeFileSync(process.env.RECOMMEND_EVAL_OUT, JSON.stringify({ ranAt: new Date().toISOString(), model: process.env.RECOMMEND_MODEL ?? 'claude-haiku-5-5', summary, results }, null, 2));
+    writeFileSync(process.env.RECOMMEND_EVAL_OUT, JSON.stringify({ ranAt: new Date().toISOString(), model: process.env.RECOMMEND_MODEL ?? 'claude-haiku-5-5', judgeModel: process.env.JUDGE_MODEL ?? 'claude-haiku-4-5-20251001', summary, results }, null, 2));
   }
 }, 900_000);
 

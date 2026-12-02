@@ -98,7 +98,7 @@ describe('runRecommendAgent — answering', () => {
     const [res] = toolResults(client, 1);
     const body = JSON.parse(res.content);
     expect(body).toMatchObject({ scenarioId: SCENARIO, strategy: 'structured', count: 1 });
-    expect(body.events[0]).toMatchObject({ id: EV1, node: 'M2_WELD', cycle: 12, type: 'machine_failure' });
+    expect(body.events[0]).toMatchObject({ id: EV1, node: 'M2_WELD', recordedAtCycle: 12, type: 'machine_failure' });
     expect(body.events[0].content).not.toContain('</events>');
     expect(body.events[0].content).not.toContain('​');
   });

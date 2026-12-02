@@ -27,7 +27,7 @@ export interface JudgeResult {
 async function judgeWithAnthropic(context: string, summary: string): Promise<JudgeResult> {
   const client = new Anthropic();
   const message = await client.messages.create({
-    model:      'claude-haiku-4-5-20251001',
+    model:      process.env.JUDGE_MODEL ?? 'claude-haiku-4-5-20251001',
     max_tokens: 512,
     system:     JUDGE_PROMPT,
     messages:   [{ role: 'user', content: buildJudgePrompt(context, summary) }],
