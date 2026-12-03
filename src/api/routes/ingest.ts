@@ -5,6 +5,7 @@ import { FlatMetadataSchema, RunIdSchema, SourceSchema } from '../../audit/simEp
 import { EVENT_TYPES } from '../../types.js';
 import { ingestArchive } from '../../ingest/pipeline.js';
 import { clearRecommendationCache } from '../../store/recommendationCache.js';
+import { deleteEpisodesOfRuns } from '../../store/replaceRuns.js';
 
 const ingestRoute = new Hono();
 
@@ -57,6 +58,26 @@ ingestRoute.post('/', async (c) => {
   }
 
   return c.json({ ingested: stats?.inserted ?? archive.length, skipped: stats?.skipped ?? 0, embedded: stats?.embedded ?? 0, cached: stats?.cached ?? 0 });
+});
+
+/**
+ * POST /ingest/replace-runs (admin, like everything under /ingest)
+ * Body: { runIds: string[] } (1–1000 lowercase UUIDs)
+ * Deletes the episodes stored under these runs, so a re-import holds one execution per run id
+ * (import:sim --replace calls it before re-adding a rerun). Clears the affected scenarios' cached
+ * recommendations. Run rows are untouched: POST /runs replaces those.
+ * Response: { deleted, scenarios: [{ scenarioId, deleted }], recommendationsCleared }
+ */
+const ReplaceRunsBody = z.object({ runIds: z.array(RunIdSchema).min(1).max(1000) }).strict();
+
+ingestRoute.post('/replace-runs', async (c) => {
+  const raw = await c.req.json().catch(() => null);
+  const result = ReplaceRunsBody.safeParse(raw);
+  if (!result.success) return c.json({ error: result.error.flatten() }, 400);
+  const runIds = [...new Set(result.data.runIds)];
+  const r = await deleteEpisodesOfRuns(runIds);
+  if (r.deleted > 0) process.stderr.write(`Deleted ${r.deleted} episode(s) of ${runIds.length} run(s) before re-import.\n`);
+  return c.json(r);
 });
 
 export default ingestRoute;

@@ -458,6 +458,15 @@ npm run import:sim -- --url https://forgeflow-memory-production.up.railway.app  
 The export folder defaults to `../forgeflow-sim/eval/export`; `ADMIN_TOKEN` comes from `.env`. Everything is
 validated locally first (`src/import/simExport.ts`), so a bad file stops the import before anything is sent.
 Re-running is safe: rows are replaced by `run_id`, stored episodes are skipped, embedded texts are reused.
+
+**Re-importing a rerun** (same run ids, e.g. AI runs exported again): add `--replace`. Rows are replaced either way,
+but episodes are de-duplicated by content, so a rerun whose episodes differ would leave the first execution's episodes
+beside the new ones under the same run ids. `--replace` first deletes the stored episodes of the export's runs
+(`POST /ingest/replace-runs`, admin) and clears the affected scenarios' cached recommendations, then imports as usual:
+```bash
+npm run import:sim -- ../forgeflow-sim/eval/export-ai --url https://forgeflow-memory-production.up.railway.app --replace --dry-run
+npm run import:sim -- ../forgeflow-sim/eval/export-ai --url https://forgeflow-memory-production.up.railway.app --replace
+```
 Sample export used by the tests: `tests/fixtures/sim-export/`.
 
 ### Retrieval eval on real data (R14 phase 3)
