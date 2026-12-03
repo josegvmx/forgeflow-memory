@@ -340,13 +340,17 @@ answers `403`. All tools are read-only:
 | Tool | What it returns | LLM |
 |---|---|---|
 | `search_events` | events for a question, optionally within a scenario / node / event types; ids to cite as `[event:<id>]` | no |
-| `query_runs` | `GET /runs` over MCP: benchmark groups per (scenario, provider, model) and recent runs with replay links; cite `[run:<id>]` | no |
+| `query_runs` | `GET /runs` over MCP: benchmark groups per (scenario, provider, model), recent runs with replay links and the `conditions` among them. Given one condition (`scenario` + `breakdownRate` + `flags`), also `paired`: each AI run against the heuristic run of the same seed (the Benchmark tab's numbers); cite `[run:<id>]` | no |
 | `recommend` | the agentic `/recommend` answer for a machine failure, with the citations the server checked (or an abstention) | on a cache miss |
 | `compare_modes` | a heuristic-vs-AI comparison for one scenario, synthesized from its events | yes |
 | `scenario_summary` | a scenario's machines, recent failures / adjustments / recoveries and the mode comparison | yes |
 
 Stored event text is sanitized before it reaches the client and `fault.*` labels are never shown. The
 server's instructions ask the client to cite ids from tool results.
+
+Run groups mix conditions (breakdown rates and flag arms), so a provider's group mean against the heuristic's isn't
+like for like. `query_runs` (and the `/recommend` agent's tool of the same name) says so and returns `paired` only
+when the query names one condition; the pairing logic is `src/audit/pairedRuns.ts`.
 
 **Claude Desktop** (through [`mcp-remote`](https://www.npmjs.com/package/mcp-remote)), in
 `claude_desktop_config.json`:

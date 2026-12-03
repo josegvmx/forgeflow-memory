@@ -147,6 +147,38 @@ describe('MCP tools', () => {
     await client.close();
   });
 
+  it('query_runs: without one condition it lists the conditions and says how to get a paired answer', async () => {
+    mockQueryRuns.mockResolvedValue({ filters: {}, total: 10, groups: [], runs: [],
+      conditions: [{ breakdown_rate: 0.03, flags: {}, n: 10, seeds: 5, providers: ['claude', 'heuristic'] },
+                   { breakdown_rate: 0.1, flags: { FORGEFLOW_RESCUE_STALLED: 'false' }, n: 20, seeds: 20, providers: ['heuristic'] }] });
+    const client = await connect(makeApp());
+    const r = json(await client.callTool({ name: 'query_runs', arguments: { scenario: SCENARIO } }));
+    expect(r.conditions.map((c: any) => c.flags_param)).toEqual(['default', 'FORGEFLOW_RESCUE_STALLED=false']);
+    expect(r.paired).toBeUndefined();
+    expect(r.pairing).toMatch(/one condition/);
+    await client.close();
+  });
+
+  it('query_runs: one condition (scenario + breakdownRate + flags) pairs each AI run with the heuristic run of its seed', async () => {
+    const row = (provider: string, model: string | null, seed: number, units: number, i: number) => ({
+      run_id: `00000000-0000-4000-8000-00000000000${i}`, scenario_id: SCENARIO, scenario_name: 'Apex', source: 'eval', provider, model, seed,
+      breakdown_rate: 0.03, faults: [], flags: {}, units, plan_done_cycle: null, cost_usd: 0, llm_calls: 0, llm_decision_share: null,
+      llm_priced_bid_share: null, fallbacks: 0, truncated: null, replay_url: null, created_at: '2026-12-03T00:00:00.000Z' });
+    const runs = [row('heuristic', null, 1, 14, 1), row('heuristic', null, 2, 12, 2), row('heuristic', null, 3, 11, 3),
+      row('claude', 'claude-haiku-5-5@effort-low', 1, 16, 4), row('claude', 'claude-haiku-5-5@effort-low', 2, 13, 5), row('claude', 'claude-haiku-5-5@effort-low', 3, 13, 6)];
+    mockQueryRuns.mockResolvedValue({ filters: {}, total: runs.length, groups: [], runs, conditions: [] });
+    const client = await connect(makeApp());
+    const r = json(await client.callTool({ name: 'query_runs', arguments: { scenario: SCENARIO, breakdownRate: 0.03, flags: 'default', limit: 2 } }));
+    // All of the condition's runs are fetched for pairing (up to 200); only `limit` are listed.
+    expect(mockQueryRuns).toHaveBeenCalledWith(expect.objectContaining({ scenario: SCENARIO, breakdownRate: 0.03, flags: {}, limit: 200 }));
+    expect(r.runs).toHaveLength(2);
+    expect(r.paired.condition).toEqual({ scenario: SCENARIO, breakdownRate: 0.03, flags: 'default' });
+    expect(r.paired.comparisons[0]).toMatchObject({ provider: 'claude', seeds: 3, mean_delta_units: 1.67, better: 3, worse: 0 });
+    expect(r.paired.comparisons[0].pairs[0]).toMatchObject({ seed: 1, delta: 2, heuristic_run_id: runs[0]!.run_id });
+    expect(r.pairing).toBeUndefined();
+    await client.close();
+  });
+
   it('recommend: builds the demo-shaped failure and returns the checked citations', async () => {
     mockGetRecommendation.mockResolvedValue({ recommendation: 'Reroute to M3 [event:abc].', fromCache: false, abstained: false, citations: [{ kind: 'event', id: 'abc' }] });
     const client = await connect(makeApp());

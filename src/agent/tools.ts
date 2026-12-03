@@ -2,7 +2,8 @@ import { z } from 'zod';
 import type { Tool, ToolResultBlockParam } from '@anthropic-ai/sdk/resources/messages';
 import { searchEvents } from '../retrieval/query.js';
 import { queryRuns } from '../store/runs.js';
-import { RunsQuerySchema } from '../audit/runsQuery.js';
+import { RunsQuerySchema, flagsParam } from '../audit/runsQuery.js';
+import { pinsCondition, pairWithHeuristic, PAIRING_HINT } from '../audit/pairedRuns.js';
 import { ScenarioIdSchema } from '../audit/scenarioId.js';
 import { Token } from '../audit/simEpisode.js';
 import { EVENT_TYPES } from '../types.js';
@@ -58,8 +59,10 @@ export const TOOLS: Tool[] = [
   {
     name: 'query_runs',
     description: 'Benchmark results per provider and model against the heuristic baseline, for the failure\'s scenario unless another is named. ' +
-      'Returns groups (n, seeds, mean units, plan-done cycle and share, cost per unit, LLM decision share, fallback and truncation rates, sample_run_ids) ' +
-      'and recent runs. Cite runs as [run:<id>]; cite a group by its sample_run_ids.',
+      'Returns groups (n, seeds, mean units, plan-done cycle and share, cost per unit, LLM decision share, fallback and truncation rates, sample_run_ids), ' +
+      'recent runs and the conditions (breakdown rate + flag arm) among them. Groups mix conditions: to compare AI with the heuristic, pass breakdownRate ' +
+      'and flags of one condition — the result then has paired (each AI run against the heuristic run of the same seed). ' +
+      'Cite runs as [run:<id>]; cite a group by its sample_run_ids, a paired comparison by its pairs\' run ids.',
     input_schema: {
       type: 'object',
       properties: {
@@ -68,7 +71,8 @@ export const TOOLS: Tool[] = [
         source: { type: 'string', enum: ['eval', 'app'] },
         seedMin: { type: 'integer', minimum: 0 },
         seedMax: { type: 'integer', minimum: 0 },
-        breakdownRate: { type: 'number', minimum: 0, maximum: 1 },
+        breakdownRate: { type: ['number', 'string'], description: 'A rate from 0 to 1, or "none" for runs without one. Part of a condition.' },
+        flags: { type: 'string', description: 'Flag arm: "default", or exactly "KEY=value,KEY=value" (a condition\'s flags_param). Part of a condition.' },
         faults: { type: 'string', enum: ['none', 'only', 'any'], description: 'Fault-injected runs: left out by default.' },
         scenario: { type: 'string', description: 'Another scenario (16 hex characters). Omit for the failure\'s scenario.' },
         limit: { type: 'integer', minimum: 0, maximum: MAX_RUNS, description: `Recent runs to list (default ${MAX_RUNS}).` },
@@ -194,8 +198,20 @@ async function runQueryRuns(id: string, raw: unknown, ctx: ToolContext): Promise
   if (!parsed.success) return result(id, issuesText(parsed.error), true);
   const q = { ...parsed.data, limit: Math.min(parsed.data.limit, MAX_RUNS) };
 
-  const r = await queryRuns(q);
-  const runs = r.runs.map(run => {
+  // One condition named: its runs (up to 200) are paired by seed; only the newest q.limit are listed.
+  const pinned = pinsCondition(q);
+  const r = await queryRuns(pinned ? { ...q, limit: 200 } : q);
+  const paired = pinned ? pairWithHeuristic(q, r.runs) : null;
+  if (paired) {
+    // Every run a pair names is evidence the answer may cite.
+    for (const c of paired.comparisons) {
+      for (const p of c.pairs) {
+        ctx.evidence.add('run', p.run_id, `paired run ${c.provider}/${c.model ?? 'none'} seed ${p.seed}: ${p.delta >= 0 ? '+' : ''}${p.delta} units vs heuristic [run:${p.heuristic_run_id}]`);
+        ctx.evidence.add('run', p.heuristic_run_id, `heuristic run seed ${p.seed} (paired with ${c.provider}/${c.model ?? 'none'} [run:${p.run_id}])`);
+      }
+    }
+  }
+  const runs = r.runs.slice(0, q.limit).map(run => {
     const row = {
       id: run.run_id, provider: run.provider, model: run.model, source: run.source, seed: run.seed,
       breakdown_rate: run.breakdown_rate, units: run.units, plan_done_cycle: run.plan_done_cycle,
@@ -212,7 +228,12 @@ async function runQueryRuns(id: string, raw: unknown, ctx: ToolContext): Promise
     for (const runId of sample) ctx.evidence.add('run', runId, summary);
     return { ...stats, scenario_name: oneLine(scenario_name, 200), sample_run_ids: sample };
   });
-  return result(id, { filters: q, total: r.total, groups, runs });
+  return result(id, {
+    filters: q, total: r.total,
+    conditions: (r.conditions ?? []).map(c => ({ ...c, flags_param: flagsParam(c.flags) })),
+    ...(paired ? { paired } : { pairing: PAIRING_HINT }),
+    groups, runs,
+  });
 }
 
 /** Run one tool call. Store failures become a short tool error (logged here, not shown). */
