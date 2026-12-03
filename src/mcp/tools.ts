@@ -6,7 +6,8 @@ import { getScenarioSummary } from '../audit/summary.js';
 import { queryRuns } from '../store/runs.js';
 import { listScenarioMachines } from '../store/machines.js';
 import { hasCachedRecommendation } from '../store/recommendationCache.js';
-import { RunsQuerySchema } from '../audit/runsQuery.js';
+import { RunsQuerySchema, flagsParam } from '../audit/runsQuery.js';
+import { pinsCondition, pairWithHeuristic, PAIRING_HINT } from '../audit/pairedRuns.js';
 import { ScenarioIdSchema } from '../audit/scenarioId.js';
 import { Token } from '../audit/simEpisode.js';
 import { EVENT_TYPES, type ReasoningEvent } from '../types.js';
@@ -33,6 +34,8 @@ export interface McpDeps {
 
 export const MAX_MCP_EVENTS = 20;
 export const MAX_MCP_RUNS = 50;
+/** Runs fetched to pair one condition (GET /runs' own cap). */
+const PAIRING_RUNS = 200;
 const MAX_CONTENT_CHARS = 500;
 const SUMMARY_EVENTS_PER_KIND = 20;
 
@@ -73,7 +76,10 @@ export const queryRunsInput = {
   source: z.enum(['eval', 'app']).optional(),
   seedMin: z.number().int().min(0).optional(),
   seedMax: z.number().int().min(0).optional(),
-  breakdownRate: z.number().min(0).max(1).optional(),
+  breakdownRate: z.union([z.number().min(0).max(1), z.literal('none')]).optional()
+    .describe('Only runs at this breakdown rate ("none": runs that recorded none). Part of a condition.'),
+  flags: z.string().max(1000).optional()
+    .describe('Only runs of this flag arm: "default" (no FORGEFLOW_* flag set) or exactly "KEY=value,KEY=value" — use a condition\'s flags_param. Part of a condition.'),
   faults: z.enum(['none', 'only', 'any']).default('none').describe('Fault-injected runs: left out by default.'),
   limit: z.number().int().min(0).max(MAX_MCP_RUNS).default(10).describe(`Recent runs to list beside the aggregates (default 10, max ${MAX_MCP_RUNS}).`),
 };
@@ -187,13 +193,22 @@ export async function queryRunsTool(a: Args<typeof queryRunsInput>): Promise<Cal
   if (!parsed.success) {
     return toolError(`Invalid filters: ${parsed.error.issues.slice(0, 5).map(i => `${i.path.join('.') || '(input)'}: ${i.message}`).join('; ')}`);
   }
-  const r = await queryRuns({ ...parsed.data, limit: Math.min(parsed.data.limit, MAX_MCP_RUNS) });
+  const q = parsed.data;
+  const shown = Math.min(q.limit, MAX_MCP_RUNS);
+  // One condition named: fetch its runs (up to 200) to pair each AI run with the heuristic run of its seed.
+  const pinned = pinsCondition(q);
+  const r = await queryRuns({ ...q, limit: pinned ? PAIRING_RUNS : shown });
+  const paired = pinned ? pairWithHeuristic(q, r.runs) : null;
   return ok({
     filters: r.filters,
     total: r.total,
-    cite: 'Cite runs as [run:<id>]; cite a group by its sample_run_ids. replay_url opens the run in ForgeFlow.',
+    cite: 'Cite runs as [run:<id>]; cite a group by its sample_run_ids, a paired comparison by its pairs\' run_id and heuristic_run_id. replay_url opens the run in ForgeFlow.',
+    conditions: (r.conditions ?? []).map(c => ({ ...c, flags_param: flagsParam(c.flags) })),
+    ...(paired
+      ? { paired: { ...paired, ...(r.total > r.runs.length ? { note: `${r.total} runs match; pairing uses the newest ${r.runs.length}.` } : {}) } }
+      : { pairing: PAIRING_HINT }),
     groups: r.groups.map(g => ({ ...g, scenario_name: oneLine(g.scenario_name, 200), sample_run_ids: g.sample_run_ids.slice(0, 10) })),
-    runs: r.runs.map(run => ({ ...run, scenario_name: oneLine(run.scenario_name, 200) })),
+    runs: r.runs.slice(0, shown).map(run => ({ ...run, scenario_name: oneLine(run.scenario_name, 200) })),
   });
 }
 

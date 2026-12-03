@@ -405,6 +405,27 @@ describe('runRecommendAgent — query_runs', () => {
     expect(text.split('\n').map(l => l.split(' ')[0])).toEqual(['run', 'group']);
   });
 
+  it('one condition: pairs AI runs with the heuristic runs of their seeds, and every paired run is citable', async () => {
+    const H1 = '11111111-1111-4111-8111-000000000001', A1 = '22222222-2222-4222-8222-000000000001';
+    const row = (run_id: string, provider: string, model: string | null, units: number) => ({ run_id, scenario_id: SCENARIO, scenario_name: 'Apex',
+      source: 'eval', provider, model, seed: 1, breakdown_rate: 0.03, faults: [], flags: {}, units, plan_done_cycle: null, cost_usd: 0, llm_calls: 0,
+      llm_decision_share: null, llm_priced_bid_share: null, fallbacks: 0, truncated: null, replay_url: null, created_at: '2026-12-03T00:00:00.000Z' });
+    mockQueryRuns.mockResolvedValue({ filters: {}, total: 2, groups: [], conditions: [],
+      runs: [row(H1, 'heuristic', null, 14), row(A1, 'claude', 'claude-haiku-5-5@effort-low', 16)] });
+    const client = scriptedClient([
+      { tools: [search(), { name: 'query_runs', input: { breakdownRate: 0.03, flags: 'default', limit: 0 } }] },
+      { text: `M2_WELD broke down before [event:${EV1}]. On the same seed the AI made 2 more units [run:${A1}] than the heuristic [run:${H1}].` },
+    ]);
+    const r = await runRecommendAgent(failure, { client });
+    expect(mockQueryRuns).toHaveBeenCalledWith(expect.objectContaining({ scenario: SCENARIO, breakdownRate: 0.03, flags: {}, limit: 200 }));
+    const out = JSON.parse(toolResults(client, 1)[1].content);
+    expect(out.paired.comparisons[0]).toMatchObject({ provider: 'claude', seeds: 1, mean_delta_units: 2 });
+    expect(out.runs).toEqual([]);                       // limit 0: nothing listed, yet the paired runs are evidence
+    expect(r.abstained).toBe(false);
+    expect(r.evidence.text.get(`run:${A1}`)).toMatch(/^paired run claude/);
+    expect(r.evidence.text.get(`run:${H1}`)).toMatch(/^heuristic run seed 1/);
+  });
+
   it('refuses another scenario when scoped, and unknown filters always', async () => {
     const client = scriptedClient([
       { tools: [{ name: 'query_runs', input: { scenario: OTHER } }, { name: 'query_runs', input: { orderBy: 'cost' } }] },
