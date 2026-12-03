@@ -7,9 +7,11 @@ import { RunsQuerySchema, type RunsListRow } from '../src/audit/runsQuery.js';
 const S = '6514fc6232151a5c';
 const q = (o: Record<string, unknown> = {}) => RunsQuerySchema.parse({ scenario: S, breakdownRate: 0.03, flags: 'default', ...o });
 let n = 0;
-const run = (provider: string, model: string | null, seed: number | null, units: number): RunsListRow => ({
+const run = (provider: string, model: string | null, seed: number | null, units: number, plan?: { delivered: number; byProduct: Record<string, number> }): RunsListRow => ({
   run_id: `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`, scenario_id: S, scenario_name: 'Apex', source: 'eval', provider, model, seed,
-  breakdown_rate: 0.03, faults: [], flags: {}, units, plan_done_cycle: null, cost_usd: 0, llm_calls: 0, llm_decision_share: null,
+  breakdown_rate: 0.03, faults: [], flags: {}, units, plan_done_cycle: null,
+  units_by_product: plan?.byProduct ?? {}, plan_units: plan ? 15 : null, plan_delivered: plan?.delivered ?? null,
+  plan_beyond: plan ? units - plan.delivered : null, cost_usd: 0, llm_calls: 0, llm_decision_share: null,
   llm_priced_bid_share: null, fallbacks: 0, truncated: null, replay_url: null, created_at: '2026-12-03T00:00:00.000Z',
 });
 // The Dec 2 rerun on Apex, 3%, defaults: heuristic 14,12,11,14,10; Claude 16,13,13,15,11; Groq 15,13,13,15,11.
@@ -43,6 +45,21 @@ describe('pairWithHeuristic', () => {
   it(`notes fewer than ${MIN_PAIRED_SEEDS} seeds, averages repeated seeds, ignores seeds without a baseline`, () => {
     const r = pairWithHeuristic(q(), [...heuristic.slice(0, 2), run('claude', 'm', 1, 16), run('claude', 'm', 1, 14), run('claude', 'm', 9, 99)]);
     expect(r.comparisons[0]).toMatchObject({ seeds: 1, mean_delta_units: 1, note: 'only 1 paired seed: too few to conclude' });
+  });
+
+  it('pairs plan fulfilment too, when both runs recorded it: more units that miss the plan show as a gap', () => {
+    // Seed 10 (Dec 2): heuristic 17 units with the plan met (15/15); an AI run with 19 units but rowers short.
+    const h10 = run('heuristic', null, 10, 17, { delivered: 15, byProduct: { P_BIKE: 7, P_TREAD: 5, P_ROWER: 5 } });
+    const a10 = run('groq', 'm', 10, 19, { delivered: 13, byProduct: { P_BIKE: 9, P_TREAD: 7, P_ROWER: 3 } });
+    const c = pairWithHeuristic(q(), [h10, a10]).comparisons[0]!;
+    expect(c).toMatchObject({ mean_delta_units: 2, mean_delta_plan_delivered: -2, plan_pairs: 1 });
+    expect(c.pairs[0]).toMatchObject({ delta: 2, delta_plan_delivered: -2 });
+  });
+
+  it('rows from before plan fulfilment pair on units only (no plan difference)', () => {
+    const c = pairWithHeuristic(q(), [...heuristic, ...claude]).comparisons[0]!;
+    expect(c).toMatchObject({ mean_delta_plan_delivered: null, plan_pairs: 0 });
+    expect(c.pairs[0]!.delta_plan_delivered).toBeUndefined();
   });
 
   it('lists what it could not pair: unseeded app runs, no common seed, no heuristic runs', () => {

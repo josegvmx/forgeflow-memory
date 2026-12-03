@@ -119,6 +119,12 @@ export function safeReplayUrl(u) {
   }
 }
 
+/** {P_BIKE: 6, P_ROWER: 3, P_TREAD: 5} → "BIKE 6 · ROWER 3 · TREAD 5" (product ids without the P_ prefix). */
+export function mixLabel(byProduct) {
+  const keys = Object.keys(byProduct ?? {}).sort();
+  return keys.map(k => `${k.replace(/^P_/, '')} ${+Number(byProduct[k]).toFixed(1)}`).join(' · ');
+}
+
 export const fmt = {
   num: (x, d = 1) => (x == null || Number.isNaN(x) ? '—' : Number(x).toFixed(d)),
   pct: (x, d = 0) => (x == null ? '—' : `${(x * 100).toFixed(d)}%`),
@@ -127,5 +133,5 @@ export const fmt = {
 };
 
 if (typeof window !== 'undefined') {
-  window.Benchmark = { MIN_SEEDS, groupKey, isHeuristic, flagsLabel, flagsParam, conditionLabel, conditionKey, pickCondition, pairBySeed, compareGroups, safeReplayUrl, fmt };
+  window.Benchmark = { MIN_SEEDS, groupKey, isHeuristic, flagsLabel, flagsParam, conditionLabel, conditionKey, pickCondition, pairBySeed, compareGroups, safeReplayUrl, mixLabel, fmt };
 }

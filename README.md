@@ -249,18 +249,23 @@ GET /runs?scenario=<id>&provider=claude&model=claude-haiku-5-5&source=eval&seedM
          &breakdownRate=0.03|none&flags=default|KEY=value,KEY=value&faults=none|only|any&limit=0..200
 → { "filters": {...}, "total": 24,
     "groups": [ { "scenario_id", "scenario_name", "provider", "model", "n", "seeds", "units_mean",
-                  "plan_done_cycle_mean", "plan_done_share", "cost_usd", "cost_per_unit", "llm_calls",
+                  "plan_done_cycle_mean", "plan_done_share", "plan_delivered_mean", "plan_units",
+                  "plan_recorded", "units_by_product_mean", "cost_usd", "cost_per_unit", "llm_calls",
                   "llm_decision_share_mean", "llm_priced_bid_share_mean", "fallback_rate",
                   "truncated_rate", "truncated_recorded" }, ... ],
     "conditions": [ { "breakdown_rate", "flags", "n", "seeds", "providers" }, ... ],
-    "runs": [ { "run_id", "provider", "model", "seed", "flags", "units", "plan_done_cycle", "cost_usd",
-                "replay_url", ... }, ... ] }
+    "runs": [ { "run_id", "provider", "model", "seed", "flags", "units", "plan_done_cycle", "units_by_product",
+                "plan_units", "plan_delivered", "plan_beyond", "cost_usd", "replay_url", ... }, ... ] }
 ```
 One group per (scenario, provider, model), heuristic first. `faults` defaults to `none`: fault-injected
 runs answer a different question than benchmark runs. `model=none` selects rows without a model.
 `plan_done_cycle_mean` covers runs that finished the plan (`plan_done_share` of them); `cost_per_unit`
 is total cost ÷ total units; `fallback_rate` and `truncated_rate` are per LLM call (null without calls;
-truncation only over rows that recorded it). `runs` lists the newest `limit` rows (default 50, 0 = none).
+truncation only over rows that recorded it). Plan fulfilment: `plan_units` is the plan size,
+`plan_delivered` the units that counted toward it (capped per product), `plan_beyond` the units past it, and
+`units_by_product` the per-product count; the group means (`plan_delivered_mean`, `units_by_product_mean`)
+cover only the `plan_recorded` rows that carry them (rows imported before these columns are null / `{}` —
+re-export and import with `--replace` to fill them). `runs` lists the newest `limit` rows (default 50, 0 = none).
 
 Groups mix conditions: an eval export holds several breakdown rates and flag arms (defaults plus ablations
 such as `FORGEFLOW_RESCUE_STALLED=false`) per seed. `conditions` lists the distinct (breakdown rate, flag
@@ -340,7 +345,7 @@ answers `403`. All tools are read-only:
 | Tool | What it returns | LLM |
 |---|---|---|
 | `search_events` | events for a question, optionally within a scenario / node / event types; ids to cite as `[event:<id>]` | no |
-| `query_runs` | `GET /runs` over MCP: benchmark groups per (scenario, provider, model), recent runs with replay links and the `conditions` among them. Given one condition (`scenario` + `breakdownRate` + `flags`), also `paired`: each AI run against the heuristic run of the same seed (the Benchmark tab's numbers); cite `[run:<id>]` | no |
+| `query_runs` | `GET /runs` over MCP: benchmark groups per (scenario, provider, model), recent runs with replay links and the `conditions` among them. Given one condition (`scenario` + `breakdownRate` + `flags`), also `paired`: each AI run against the heuristic run of the same seed (the Benchmark tab's numbers, plus `mean_delta_plan_delivered` over the `plan_pairs` seeds where both rows record plan fulfilment); cite `[run:<id>]` | no |
 | `recommend` | the agentic `/recommend` answer for a machine failure, with the citations the server checked (or an abstention) | on a cache miss |
 | `compare_modes` | a heuristic-vs-AI comparison for one scenario, synthesized from its events | yes |
 | `scenario_summary` | a scenario's machines, recent failures / adjustments / recoveries and the mode comparison | yes |
@@ -511,7 +516,7 @@ A React demo UI is served at `GET /` on the same host as the API (no separate de
 - **Query** — natural language search with topK slider, scenario and event type filters, synthesis result, and suggested query chips
 - **Scenario Summary** — all recorded events grouped by node with stats breakdown
 - **Recommend** — agentic failure recommendation for a sim scenario (picked from `GET /runs`) and one of its machines (from `GET /scenarios/:id/machines`, shown as id + station, e.g. M6-SURF, with its breakdown count), by failure type + mode: citations shown as E1 / R1 marks with a sources line, an abstention note when the evidence isn't there, and a ⚡ cache hit indicator
-- **Benchmark** (`/#benchmark`) — per scenario and condition (breakdown rate + flag arm, from `GET /runs` `conditions`), each provider/model against the heuristic: runs and seeds, mean units, a units delta **paired by seed** (mean, range, seeds better/worse), plan-done share and cycle, cost per unit, LLM decision / priced-bid share and fallbacks. Thin evidence is labelled (unseeded app runs, fewer than 3 paired seeds, no baseline in the condition). Click a row for its runs, with replay links to ForgeFlow. The page logic is `public/benchmark.js` (unit-tested in `tests/benchmark.test.ts`)
+- **Benchmark** (`/#benchmark`) — per scenario and condition (breakdown rate + flag arm, from `GET /runs` `conditions`), each provider/model against the heuristic: runs and seeds, mean units, a units delta **paired by seed** (mean, range, seeds better/worse), plan fulfilment (mean units delivered toward the plan / plan size, with plan-done share and cycle; the runs list adds each run's product mix), cost per unit, LLM decision / priced-bid share and fallbacks. Thin evidence is labelled (unseeded app runs, fewer than 3 paired seeds, no baseline in the condition). Click a row for its runs, with replay links to ForgeFlow. The page logic is `public/benchmark.js` (unit-tested in `tests/benchmark.test.ts`)
 
 No build step — React is loaded from CDN. The UI is `public/index.html` plus `public/benchmark.js`.
 
