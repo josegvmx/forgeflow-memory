@@ -25,6 +25,8 @@ vi.mock('../src/store/recommendationCache.js', () => ({
   invalidateScenarioCache:   vi.fn(),
 }));
 
+vi.mock('../src/store/replaceRuns.js', () => ({ deleteEpisodesOfRuns: vi.fn() }));
+
 vi.mock('../src/retrieval/query.js', () => ({
   queryMemory: mockQueryMemory,
   QUERY_STRATEGIES: ['structured', 'vector'],
