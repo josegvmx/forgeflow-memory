@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  pickCondition, pairBySeed, compareGroups, safeReplayUrl, flagsLabel, flagsParam, conditionLabel, conditionKey, fmt, MIN_SEEDS,
+  pickCondition, pairBySeed, compareGroups, safeReplayUrl, flagsLabel, flagsParam, conditionLabel, conditionKey, mixLabel, fmt, MIN_SEEDS,
   type Condition, type RunLike, type GroupLike,
 } from '../public/benchmark.js';
 
@@ -92,6 +92,15 @@ describe('safeReplayUrl', () => {
   it('links http(s) only', () => {
     expect(safeReplayUrl('https://forgeflow-sim.vercel.app/?replay=abc')).toBe('https://forgeflow-sim.vercel.app/?replay=abc');
     for (const u of ['javascript:alert(1)', 'data:text/html,x', 'not a url', null, 42]) expect(safeReplayUrl(u)).toBeNull();
+  });
+});
+
+describe('mixLabel', () => {
+  it('names products without the P_ prefix, sorted, means to 1 decimal', () => {
+    expect(mixLabel({ P_TREAD: 5, P_BIKE: 6, P_ROWER: 3 })).toBe('BIKE 6 · ROWER 3 · TREAD 5');
+    expect(mixLabel({ P_ROWER: 2.7, WIDGET: 1.25 })).toBe('ROWER 2.7 · WIDGET 1.3');
+    expect(mixLabel({})).toBe('');
+    expect(mixLabel(undefined as any)).toBe('');
   });
 });
 

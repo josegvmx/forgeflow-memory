@@ -12,7 +12,15 @@ import { flagsParam, type RunsQuery, type RunsListRow } from './runsQuery.js';
 /** Seeds needed before a paired difference reads as a result rather than a hint. */
 export const MIN_PAIRED_SEEDS = 3;
 
-export interface SeedPair { seed: number; delta: number; run_id: string; heuristic_run_id: string }
+export interface SeedPair {
+  seed: number;
+  /** units − heuristic units */
+  delta: number;
+  /** plan_delivered − heuristic plan_delivered, when both runs recorded it. */
+  delta_plan_delivered?: number;
+  run_id: string;
+  heuristic_run_id: string;
+}
 
 export interface PairedComparison {
   provider: string;
@@ -26,6 +34,13 @@ export interface PairedComparison {
   better: number;
   same: number;
   worse: number;
+  /**
+   * Mean difference in units delivered toward the plan (each product capped at its quantity), over the
+   * pairs where both runs recorded it; null when none did. Next to mean_delta_units it says whether the
+   * extra output counts toward the plan or goes beyond it (another product mix).
+   */
+  mean_delta_plan_delivered: number | null;
+  plan_pairs: number;
   /** Per seed, with the two runs to cite ([run:<id>]). */
   pairs: SeedPair[];
   /** Set when the evidence is thin (fewer than MIN_PAIRED_SEEDS seeds). */
@@ -79,7 +94,12 @@ export function pairWithHeuristic(q: RunsQuery, runs: readonly RunsListRow[]): P
     for (const [seed, own] of bySeed(rs)) {
       const h = base.get(seed);
       if (!h) continue;
-      pairs.push({ seed, delta: mean(own.map(r => r.units)) - mean(h.map(r => r.units)), run_id: own[0]!.run_id, heuristic_run_id: h[0]!.run_id });
+      const planOwn = own.filter(r => r.plan_delivered != null), planH = h.filter(r => r.plan_delivered != null);
+      pairs.push({
+        seed, delta: mean(own.map(r => r.units)) - mean(h.map(r => r.units)),
+        ...(planOwn.length && planH.length ? { delta_plan_delivered: mean(planOwn.map(r => r.plan_delivered!)) - mean(planH.map(r => r.plan_delivered!)) } : {}),
+        run_id: own[0]!.run_id, heuristic_run_id: h[0]!.run_id,
+      });
     }
     if (!pairs.length) {
       unpaired.push({ provider, model, runs: rs.length, reason: rs.every(r => r.seed == null) ? 'unseeded (app) runs' : 'no seed in common with the heuristic runs' });
@@ -87,11 +107,14 @@ export function pairWithHeuristic(q: RunsQuery, runs: readonly RunsListRow[]): P
     }
     pairs.sort((a, b) => a.seed - b.seed);
     const ds = pairs.map(p => p.delta);
+    const dp = pairs.filter(p => p.delta_plan_delivered !== undefined).map(p => p.delta_plan_delivered!);
     comparisons.push({
       provider, model, seeds: pairs.length,
       mean_delta_units: Math.round(mean(ds) * 100) / 100,
       min_delta: Math.min(...ds), max_delta: Math.max(...ds),
       better: ds.filter(d => d > 0).length, same: ds.filter(d => d === 0).length, worse: ds.filter(d => d < 0).length,
+      mean_delta_plan_delivered: dp.length ? Math.round(mean(dp) * 100) / 100 : null,
+      plan_pairs: dp.length,
       pairs,
       ...(pairs.length < MIN_PAIRED_SEEDS ? { note: `only ${pairs.length} paired seed${pairs.length === 1 ? '' : 's'}: too few to conclude` } : {}),
     });

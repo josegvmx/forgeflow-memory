@@ -955,7 +955,7 @@ function BenchmarkTab() {
                   <th>Runs (seeds)</th>
                   <th>Units (mean)</th>
                   <th title="Mean of (run − heuristic run on the same seed), same condition">Δ units (paired)</th>
-                  <th>Plan done</th>
+                  <th title="Units delivered toward the plan (each product capped at its quantity) of the units it asks for; below: runs that completed it">Plan</th>
                   <th>Cost / unit</th>
                   <th title="Share of decisions the LLM made · share of bids it priced">LLM decides · prices</th>
                   <th title="Fallbacks per LLM call">Fallbacks</th>
@@ -983,9 +983,12 @@ function BenchmarkTab() {
                           </>
                         ) : '—'}
                       </td>
-                      <td>
-                        {f.pct(g.plan_done_share)}
-                        {g.plan_done_cycle_mean != null && <span className="delta-sub">cycle {f.num(g.plan_done_cycle_mean, 0)}</span>}
+                      <td title={g.plan_recorded > 0 ? B.mixLabel(g.units_by_product_mean) : undefined}>
+                        {g.plan_recorded > 0 ? <>{f.num(g.plan_delivered_mean)} / {g.plan_units}</> : f.pct(g.plan_done_share)}
+                        <span className="delta-sub">
+                          {g.plan_recorded > 0 && `done ${f.pct(g.plan_done_share)}`}
+                          {g.plan_done_cycle_mean != null && `${g.plan_recorded > 0 ? ' · ' : ''}cycle ${f.num(g.plan_done_cycle_mean, 0)}`}
+                        </span>
                       </td>
                       <td>{f.usd(g.cost_per_unit)}</td>
                       <td>{B.isHeuristic(g.provider) ? '—' : `${f.pct(g.llm_decision_share_mean)} · ${f.pct(g.llm_priced_bid_share_mean)}`}</td>
@@ -1008,7 +1011,7 @@ function BenchmarkTab() {
                   <th>Provider · model</th>
                   <th>Seed</th>
                   <th>Units</th>
-                  <th>Plan done</th>
+                  <th>Plan</th>
                   <th>Cost</th>
                   <th>LLM calls</th>
                   <th>Fallbacks</th>
@@ -1024,7 +1027,10 @@ function BenchmarkTab() {
                       <td>{groupName(r)}</td>
                       <td>{r.seed ?? '—'}</td>
                       <td>{r.units}</td>
-                      <td>{r.plan_done_cycle == null ? 'no' : `cycle ${r.plan_done_cycle}`}</td>
+                      <td title={r.plan_delivered != null ? B.mixLabel(r.units_by_product) : undefined}>
+                        {r.plan_delivered != null ? `${r.plan_delivered} / ${r.plan_units}` : (r.plan_done_cycle == null ? 'no' : `cycle ${r.plan_done_cycle}`)}
+                        {r.plan_delivered != null && <span className="delta-sub">{B.mixLabel(r.units_by_product)}{r.plan_done_cycle != null ? ` · done c${r.plan_done_cycle}` : ''}</span>}
+                      </td>
                       <td>{f.usd(r.cost_usd)}</td>
                       <td>{r.llm_calls}</td>
                       <td>{r.fallbacks}</td>

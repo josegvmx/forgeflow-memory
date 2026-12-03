@@ -195,6 +195,10 @@ CREATE TABLE IF NOT EXISTS runs (
   faults                 JSONB       NOT NULL DEFAULT '[]'::jsonb,  -- flat list of labels
   units                  INTEGER     NOT NULL,
   plan_done_cycle        INTEGER,
+  units_by_product       JSONB       NOT NULL DEFAULT '{}'::jsonb,  -- finished goods delivered, by product (flat)
+  plan_units             INTEGER,                         -- what the plan asks for; null = not recorded (older rows)
+  plan_delivered         INTEGER,                         -- delivered toward the plan, each product capped
+  plan_beyond            INTEGER,                         -- delivered beyond the plan
   avg_lead_time_s        DOUBLE PRECISION,
   cycles_to_recover_mean DOUBLE PRECISION,
   rescues                INTEGER     NOT NULL DEFAULT 0,
@@ -219,6 +223,12 @@ CREATE TABLE IF NOT EXISTS runs (
 
 CREATE INDEX IF NOT EXISTS runs_scenario_idx ON runs (scenario_id);
 CREATE INDEX IF NOT EXISTS runs_provider_model_idx ON runs (provider, model);
+
+-- Plan fulfilment (forgeflow-sim replayToRows, Dec 2026): tables created before it get the columns here.
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS units_by_product JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS plan_units INTEGER;
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS plan_delivered INTEGER;
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS plan_beyond INTEGER;
 
 -- ============================================================
 -- R14 phase 3 — full-text search for hybrid retrieval

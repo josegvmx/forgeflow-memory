@@ -76,6 +76,14 @@ export interface RunsGroup {
   /** Mean cycle the plan finished, over runs that finished it; plan_done_share says how many did. */
   plan_done_cycle_mean: number | null;
   plan_done_share: number;
+  /** Mean units delivered toward the plan (each product capped), over runs that recorded it; null when none did. */
+  plan_delivered_mean: number | null;
+  /** Units the plan asks for (the group's largest; one scenario has one plan). */
+  plan_units: number | null;
+  /** Runs that recorded plan fulfilment (rows from before it have none). */
+  plan_recorded: number;
+  /** Mean units delivered per product, over those runs. */
+  units_by_product_mean: Record<string, number>;
   cost_usd: number;
   /** Total cost ÷ total units; null when no units. */
   cost_per_unit: number | null;
@@ -117,6 +125,10 @@ export interface RunsListRow {
   flags: Record<string, string>;
   units: number;
   plan_done_cycle: number | null;
+  units_by_product: Record<string, number>;
+  plan_units: number | null;
+  plan_delivered: number | null;
+  plan_beyond: number | null;
   cost_usd: number;
   llm_calls: number;
   llm_decision_share: number | null;

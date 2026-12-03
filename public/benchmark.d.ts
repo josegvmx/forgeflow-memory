@@ -15,4 +15,5 @@ export declare function pickCondition(conditions: Condition[]): Condition | null
 export declare function pairBySeed(groupRuns: RunLike[], heuristicRuns: RunLike[]): Paired | null;
 export declare function compareGroups(groups: GroupLike[], runs: RunLike[]): { baseline: GroupLike | null; rows: CompareRow[] };
 export declare function safeReplayUrl(u: unknown): string | null;
+export declare function mixLabel(byProduct: Record<string, number> | undefined): string;
 export declare const fmt: { num(x: number | null, d?: number): string; pct(x: number | null, d?: number): string; usd(x: number | null): string; signed(x: number | null, d?: number): string };

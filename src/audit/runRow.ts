@@ -32,6 +32,13 @@ export const RunRowSchema = z.object({
   faults: z.array(z.string().min(1).max(200)).max(8),
   units: Count,
   plan_done_cycle: Count.nullable(),
+  /** Finished goods delivered, by product (sim replayToRows). Older rows: not sent → {}. */
+  units_by_product: z.record(Token, Count).refine(m => Object.keys(m).length <= 50, 'at most 50 products')
+    .optional().transform(v => v ?? {}),
+  /** The plan: units asked for, delivered toward it (each product capped), delivered beyond it. Older rows → null. */
+  plan_units: Count.nullable().optional().transform(v => v ?? null),
+  plan_delivered: Count.nullable().optional().transform(v => v ?? null),
+  plan_beyond: Count.nullable().optional().transform(v => v ?? null),
   avg_lead_time_s: Ms.nullable(),
   cycles_to_recover_mean: Ms.nullable(),
   rescues: Count,
@@ -56,6 +63,9 @@ export const RunRowSchema = z.object({
   // An AI-off row with LLM work is a mislabelled row, not a heuristic result.
   if (r.provider === 'heuristic' && (r.llm_calls > 0 || r.model !== null)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['provider'], message: "a 'heuristic' run has no LLM calls and no model" });
+  }
+  if (r.plan_units !== null && r.plan_delivered !== null && r.plan_delivered > r.plan_units) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['plan_delivered'], message: 'plan_delivered above plan_units' });
   }
   if (r.latency_p50_ms !== null && r.latency_p95_ms !== null && r.latency_p95_ms < r.latency_p50_ms) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['latency_p95_ms'], message: 'p95 below p50' });
